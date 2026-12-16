@@ -1,5 +1,8 @@
 import { isUndefined } from '../predicate'
 
+/**
+ * Controls which values to exclude in addition to the omitted keys.
+ */
 export interface ObjectOmitOptions {
   /**
    * Whether to omit properties with undefined values.
@@ -30,12 +33,13 @@ export function omit<T extends object, K extends keyof T = never>(
   options: ObjectOmitOptions = {},
 ): Omit<T, K> {
   const { omitUndefined = false } = options
-  const result = Object.create(Object.getPrototypeOf(object)) as T
+  const result = Object.create(Reflect.getPrototypeOf(object)) as T
   const omittedKeys = new Set<PropertyKey>(keys)
 
   for (const key of Reflect.ownKeys(object)) {
     if (!omittedKeys.has(key)) {
       const descriptor = Object.getOwnPropertyDescriptor(object, key)
+
       if (
         descriptor &&
         (!omitUndefined ||
@@ -47,7 +51,7 @@ export function omit<T extends object, K extends keyof T = never>(
     }
   }
 
-  return result as Omit<T, K>
+  return result
 }
 
 /**
@@ -71,5 +75,6 @@ export function omitInPlace<T, K extends keyof T>(
   ...keys: K[]
 ): Omit<T, K> {
   keys.forEach(key => delete object[key])
+
   return object
 }

@@ -1,14 +1,18 @@
 import { isPlainObject } from './isPlainObject'
 
+/**
+ * Controls string key ordering and recursive sorting of plain objects.
+ */
 export interface SortObjectKeysOptions {
   /**
-   * Recursive sorting
+   * Sort nested plain objects recursively.
    * @default false
    */
   deep?: boolean
 
   /**
-   * Compare function
+   * Comparator for string keys. Symbol keys retain their relative order.
+   * @default (a, b) => a.localeCompare(b)
    */
   compareFn?: (left: string, right: string) => number
 }
@@ -31,12 +35,13 @@ export interface SortObjectKeysOptions {
 export function sortObjectKeys<T extends Record<string, any>>(
   object: T,
   options: SortObjectKeysOptions = {},
-) {
-  const { compareFn = (a, b) => a.localeCompare(b) } = options
+): T {
+  const { compareFn = (a: string, b: string) => a.localeCompare(b) } = options
   const sortedObjects = new WeakMap<object, object>()
 
-  function sortKeys<R extends Record<string, any>>(obj: R) {
+  function sortKeys<R extends object>(obj: R): R {
     const cached = sortedObjects.get(obj)
+
     if (cached) {
       return cached as R
     }
@@ -48,14 +53,16 @@ export function sortObjectKeys<T extends Record<string, any>>(
     const symbolKeys = ownKeys.filter(
       (key): key is symbol => typeof key === 'symbol',
     )
-    const result = Object.create(Object.getPrototypeOf(obj)) as R
+    const result = Object.create(Reflect.getPrototypeOf(obj)) as R
+
     sortedObjects.set(obj, result)
 
     for (const key of [...sortedKeys, ...symbolKeys]) {
       const descriptor = Object.getOwnPropertyDescriptor(obj, key)
+
       if (descriptor) {
         if (
-          options.deep &&
+          options.deep === true &&
           'value' in descriptor &&
           isPlainObject(descriptor.value)
         ) {
@@ -68,5 +75,6 @@ export function sortObjectKeys<T extends Record<string, any>>(
 
     return result
   }
-  return sortKeys(object) as T
+
+  return sortKeys(object)
 }

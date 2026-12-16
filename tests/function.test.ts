@@ -11,6 +11,7 @@ import {
 } from '../src/function'
 
 const add1 = (value: number) => value + 1
+const sum = (left: number, right: number) => left + right
 const double = (value: number) => value * 2
 const toLabel = (value: number) => `v:${value}`
 
@@ -26,8 +27,8 @@ describe(noop, () => {
   it('nOOP should be alias of noop', () => {
     expect(NOOP).toBe(noop)
     const spy = vi.fn()
+
     // Ensure it can be used interchangeably
-    // oxlint-disable-next-line new-cap
     expect(spy(NOOP())).toBeUndefined()
   })
 })
@@ -62,8 +63,10 @@ describe(memoize, () => {
     'should release argument identities after direct cache.%s calls',
     method => {
       const memoized = memoize((input: object) => input, { maxSize: 1 })
+
       for (let index = 0; index < 100; index++) {
         memoized({ index })
+
         if (method === 'clear') {
           memoized.cache.clear()
         } else {
@@ -73,12 +76,14 @@ describe(memoize, () => {
 
       const identityChecks = vi.spyOn(Object, 'is')
       let comparisonCount: number
+
       try {
         memoized({ final: true })
         comparisonCount = identityChecks.mock.calls.length
       } finally {
         identityChecks.mockRestore()
       }
+
       expect(comparisonCount).toBeLessThan(10)
       expect(memoized.cache.size).toBe(1)
     },
@@ -89,24 +94,29 @@ describe(memoize, () => {
       if (input.fail) {
         throw new Error('failed')
       }
+
       return input
     })
     const memoized = memoize(operation, { maxSize: 1 })
+
     for (let index = 0; index < 100; index++) {
       expect(() => memoized({ fail: true })).toThrow('failed')
     }
+
     expect(memoized.cache.size).toBe(0)
 
     // Failed inputs must not accumulate in subsequent identity lookups.
     const identityChecks = vi.spyOn(Object, 'is')
     const input = { fail: false }
     let comparisonCount: number
+
     try {
       memoized(input)
       comparisonCount = identityChecks.mock.calls.length
     } finally {
       identityChecks.mockRestore()
     }
+
     expect(comparisonCount).toBeLessThan(10)
     expect(memoized(input)).toBe(input)
     expect(operation).toHaveBeenCalledTimes(101)
@@ -147,6 +157,7 @@ describe(memoize, () => {
 
   it('should expose cache and clear methods', () => {
     const memoized = memoize((value: number) => value + 1)
+
     memoized(1)
     memoized(2)
 
@@ -159,7 +170,10 @@ describe(memoize, () => {
   })
 
   it('should not collide for different argument tuples or object identities', () => {
-    const spy = vi.fn((left: unknown, right: number) => ({ left, right }))
+    const spy = vi.fn((left: unknown, right: number) => ({
+      left,
+      right,
+    }))
     const memoized = memoize(spy)
     const first = memoized(undefined, 1)
     const second = memoized(null, 1)
@@ -198,11 +212,21 @@ describe(memoize, () => {
 describe(compose, () => {
   it('should compose functions from right to left', () => {
     const fn = compose(toLabel, double, add1)
+
     expect(fn(2)).toBe('v:6')
+  })
+
+  it('should pass all arguments to the rightmost function on each call', () => {
+    const calculate = compose(double, sum)
+
+    expect(compose(sum)).toBe(sum)
+    expect(calculate(2, 3)).toBe(10)
+    expect(calculate(1, 2)).toBe(6)
   })
 
   it('should return identity for empty compose', () => {
     const identity = compose()
+
     expect(identity('x')).toBe('x')
   })
 })
@@ -210,11 +234,21 @@ describe(compose, () => {
 describe(pipe, () => {
   it('should pipe functions from left to right', () => {
     const fn = pipe(trimText, upperText, addPrefix)
+
     expect(fn('  abc  ')).toBe('ID-ABC')
+  })
+
+  it('should pass all arguments to the leftmost function on each call', () => {
+    const calculate = pipe(sum, double)
+
+    expect(pipe(sum)).toBe(sum)
+    expect(calculate(2, 3)).toBe(10)
+    expect(calculate(1, 2)).toBe(6)
   })
 
   it('should return identity for empty pipe', () => {
     const identity = pipe()
+
     expect(identity(123)).toBe(123)
   })
 })
@@ -224,6 +258,7 @@ describe('throttle/debounce', () => {
     vi.useFakeTimers()
     const spy = vi.fn()
     const fn = throttle(50, spy)
+
     fn()
     fn()
     vi.advanceTimersByTime(60)

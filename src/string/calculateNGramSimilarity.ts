@@ -2,14 +2,17 @@
  * @copyright {@link https://github.com/stephenjjbrown/string-similarity-js}
  */
 
+/**
+ * Controls n-gram length and case sensitivity for string comparison.
+ */
 export interface CalculateNGramSimilarityOptions {
   /**
-   * The length of the slice to compare.
+   * Length of each n-gram in UTF-16 code units.
    * @default 2
    */
   sliceLength?: number
   /**
-   * Whether to ignore case when comparing strings.
+   * Whether uppercase and lowercase letters are treated as distinct.
    * @default false
    */
   caseSensitive?: boolean
@@ -20,7 +23,8 @@ export interface CalculateNGramSimilarityOptions {
  * @param str1 - The first string to compare.
  * @param str2 - The second string to compare.
  * @param options - Options for controlling the comparison behavior.
- * @returns A similarity score between 0 and 1.
+ * @returns A similarity score from 0 to 1, or 0 if either input is shorter
+ * than one n-gram.
  * @throws {RangeError} When sliceLength is not a positive integer.
  *
  * @example
@@ -29,7 +33,7 @@ export interface CalculateNGramSimilarityOptions {
  * import { calculateNGramSimilarity } from '@ntnyq/utils'
  *
  * const result = calculateNGramSimilarity('hello', 'hallo')
- * console.log(result > 0.5) // => true
+ * console.log(result) // => 0.5
  * ```
  */
 export function calculateNGramSimilarity(
@@ -43,32 +47,32 @@ export function calculateNGramSimilarity(
     throw new RangeError('N-gram slice length must be a positive integer')
   }
 
-  if (!caseSensitive) {
-    str1 = str1.toLowerCase()
-    str2 = str2.toLowerCase()
-  }
+  const left = caseSensitive ? str1 : str1.toLowerCase()
+  const right = caseSensitive ? str2 : str2.toLowerCase()
 
-  if (str1.length < sliceLength || str2.length < sliceLength) {
+  if (left.length < sliceLength || right.length < sliceLength) {
     return 0
   }
 
   const map = new Map<string, number>()
 
-  for (let i = 0; i < str1.length - (sliceLength - 1); i++) {
-    const subStr1 = str1.slice(i, i + sliceLength)
-    map.set(subStr1, (map.get(subStr1) || 0) + 1)
+  for (let i = 0; i < left.length - (sliceLength - 1); i++) {
+    const subStr1 = left.slice(i, i + sliceLength)
+
+    map.set(subStr1, (map.get(subStr1) ?? 0) + 1)
   }
 
   let match = 0
 
-  for (let i = 0; i < str2.length - (sliceLength - 1); i++) {
-    const subStr2 = str2.slice(i, i + sliceLength)
-    const count = map.get(subStr2) || 0
+  for (let i = 0; i < right.length - (sliceLength - 1); i++) {
+    const subStr2 = right.slice(i, i + sliceLength)
+    const count = map.get(subStr2) ?? 0
+
     if (count > 0) {
       match++
       map.set(subStr2, count - 1)
     }
   }
 
-  return (match * 2) / (str1.length + str2.length - (sliceLength - 1) * 2)
+  return (match * 2) / (left.length + right.length - (sliceLength - 1) * 2)
 }

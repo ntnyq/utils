@@ -21,11 +21,12 @@
  * console.log(getTreeChildren(node, 'children')) // => [{ id: 2 }]
  * ```
  */
-export function getTreeChildren<
-  Node extends object,
-  ChildrenKey extends keyof Node,
->(node: Node, childrenKey: ChildrenKey): readonly Node[] {
+export function getTreeChildren<Node extends object>(
+  node: Node,
+  childrenKey: keyof Node,
+): readonly Node[] {
   const children = node[childrenKey] as unknown
+
   return Array.isArray(children) ? (children as readonly Node[]) : []
 }
 

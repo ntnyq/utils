@@ -13,6 +13,7 @@
  * console.log(result) // => 'hello\\.world\\?'
  * ```
  */
+
 export function escapeStringRegexp(value: string): string {
   return value
     .replaceAll(/[|\\{}()[\]^$+*?.]/gu, '\\$&')

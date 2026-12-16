@@ -21,7 +21,7 @@ describe(safeParse, () => {
       const result = safeParse(input)
 
       expect(result).toStrictEqual({
-        error: expect.any(SyntaxError),
+        error: expect.any(SyntaxError) as unknown,
         success: false,
       })
     },
@@ -29,8 +29,9 @@ describe(safeParse, () => {
 
   it('should apply a reviver', () => {
     const result = safeParse('{"createdAt":"2026-07-26","count":2}', {
-      reviver: (key, value) =>
-        key === 'createdAt' ? new Date(String(value)) : value,
+      reviver(key, value) {
+        return key === 'createdAt' ? new Date(String(value)) : value
+      },
     })
 
     expect(result).toStrictEqual({
@@ -45,7 +46,7 @@ describe(safeParse, () => {
   it('should capture reviver failures', () => {
     const error = new Error('reviver failed')
     const result = safeParse('{"value":1}', {
-      reviver: () => {
+      reviver() {
         throw error
       },
     })
@@ -76,6 +77,7 @@ describe(safeStringify, () => {
       amount: 12n,
       error,
     }
+
     value['self'] = value
 
     expect(JSON.parse(safeStringify(value))).toMatchObject({
@@ -106,14 +108,20 @@ describe(safeStringify, () => {
       error: new Error('failed'),
       secret: 'remove-me',
     }
+
     value['self'] = value
 
     const serialized = safeStringify(value, {
       bigintSerializer: Number,
       circularValue: null,
-      errorSerializer: error => ({ reason: error.message }),
-      replacer: (key, nestedValue) =>
-        key === 'secret' ? undefined : nestedValue,
+      errorSerializer(error) {
+        return {
+          reason: error.message,
+        }
+      },
+      replacer(key, nestedValue) {
+        return key === 'secret' ? undefined : nestedValue
+      },
       space: 2,
     })
 
@@ -129,15 +137,18 @@ describe(safeStringify, () => {
     const error = new Error('getter failed')
     const value = Object.defineProperty({}, 'broken', {
       enumerable: true,
-      get: () => {
+      get() {
         throw error
       },
     })
 
     expect(
       safeStringify(value, {
-        fallback: receivedError =>
-          receivedError === error ? '[Getter failed]' : '[Unknown failure]',
+        fallback(receivedError) {
+          return receivedError === error
+            ? '[Getter failed]'
+            : '[Unknown failure]'
+        },
       }),
     ).toBe('[Getter failed]')
     expect(safeStringify(undefined, { fallback: '[Undefined]' })).toBe(

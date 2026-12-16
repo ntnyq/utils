@@ -46,6 +46,7 @@ describe(findLastIndex, () => {
     const visited: number[] = []
     const predicate = vi.fn((value: number, index: number) => {
       visited.push(index)
+
       return value % 2 === 1 ? 'matched' : ''
     })
 
@@ -82,6 +83,7 @@ describe(findLastIndex, () => {
 
   it('should visit sparse slots as undefined', () => {
     const source = [1, undefined, 3]
+
     Reflect.deleteProperty(source, 1)
 
     expect(findLastIndex(source, value => value === undefined)).toBe(1)
@@ -96,6 +98,7 @@ describe(findLastIndex, () => {
         expect(array).toBe(source)
         visited.push(index)
         source.push(4)
+
         return value === 1
       }),
     ).toBe(0)
@@ -220,6 +223,7 @@ describe(differenceBy, () => {
 
     const result = differenceBy(source, excluded, (item, index, array) => {
       calls.push([item, index, array])
+
       return item
     })
 
@@ -317,6 +321,7 @@ describe(intersect, () => {
 describe(at, () => {
   it('should get item by positive index', () => {
     const arr = ['a', 'b', 'c', 'd']
+
     expect(at(arr, 0)).toBe('a')
     expect(at(arr, 1)).toBe('b')
     expect(at(arr, 2)).toBe('c')
@@ -325,6 +330,7 @@ describe(at, () => {
 
   it('should get item by negative index', () => {
     const arr = ['a', 'b', 'c', 'd']
+
     expect(at(arr, -1)).toBe('d')
     expect(at(arr, -2)).toBe('c')
     expect(at(arr, -3)).toBe('b')
@@ -333,6 +339,7 @@ describe(at, () => {
 
   it('should return undefined for out of bounds index', () => {
     const arr = ['a', 'b', 'c']
+
     expect(at(arr, 10)).toBeUndefined()
     expect(at(arr, -10)).toBeUndefined()
   })
@@ -425,12 +432,14 @@ describe(uniqueBy, () => {
   it('should remove duplicates by selected key', () => {
     const arr = [{ id: 1 }, { id: 2 }, { id: 1 }, { id: 3 }]
     const result = uniqueBy(arr, item => item.id)
+
     expect(result).toStrictEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
   })
 
   it('should select case-insensitive string keys', () => {
     const arr = ['Apple', 'banana', 'APPLE', 'Banana', 'cherry']
     const result = uniqueBy(arr, item => item.toLowerCase())
+
     expect(result).toStrictEqual(['Apple', 'banana', 'cherry'])
   })
 
@@ -440,6 +449,7 @@ describe(uniqueBy, () => {
 
   it('should pass the item index and source array to the selector', () => {
     const arr = ['a', 'a', 'a']
+
     expect(
       uniqueBy(arr, (_item, index, source) => `${index}:${source.length}`),
     ).toStrictEqual(arr)
@@ -450,6 +460,7 @@ describe(uniqueWith, () => {
   it('should remove duplicates by custom equality function', () => {
     const arr = [{ id: 1 }, { id: 2 }, { id: 1 }, { id: 3 }]
     const result = uniqueWith(arr, (a, b) => a.id === b.id)
+
     expect(result).toStrictEqual([{ id: 1 }, { id: 2 }, { id: 3 }])
   })
 
@@ -459,6 +470,7 @@ describe(uniqueWith, () => {
       arr,
       (a, b) => a.toLowerCase() === b.toLowerCase(),
     )
+
     expect(result).toStrictEqual(['Apple', 'banana', 'cherry'])
   })
 
@@ -468,11 +480,13 @@ describe(uniqueWith, () => {
 
   it('should keep all items if equals always returns false', () => {
     const arr = [1, 2, 3]
+
     expect(uniqueWith(arr, () => false)).toStrictEqual([1, 2, 3])
   })
 
   it('should keep only the first item if equals always returns true', () => {
     const arr = [1, 2, 3]
+
     expect(uniqueWith(arr, () => true)).toStrictEqual([1])
   })
 })
@@ -480,21 +494,25 @@ describe(uniqueWith, () => {
 describe(filterFalsy, () => {
   it('should retain truthy symbols and remove bigint zero', () => {
     const token = Symbol('token')
+
     expect(filterFalsy([token, 0n, 1n])).toStrictEqual([token, 1n])
   })
 
   it('should filter out falsy values', () => {
     const mixedArray = [0, 1, false, 2, '', 3, null, 4, undefined, 5]
+
     expect(filterFalsy(mixedArray)).toStrictEqual([1, 2, 3, 4, 5])
   })
 
   it('should handle array with all falsy values', () => {
     const falsyArray = [0, false, '', null, undefined]
+
     expect(filterFalsy(falsyArray)).toStrictEqual([])
   })
 
   it('should handle array with all truthy values', () => {
     const truthyArray = [1, 'hello', true, 2, 'world']
+
     expect(filterFalsy(truthyArray)).toStrictEqual([
       1,
       'hello',
@@ -510,11 +528,13 @@ describe(filterFalsy, () => {
 
   it('should keep objects and arrays even though they are truthy', () => {
     const arr = [0, { a: 1 }, [], 1, null]
+
     expect(filterFalsy(arr)).toStrictEqual([{ a: 1 }, [], 1])
   })
 
   it('should handle NaN as falsy', () => {
     const arr = [1, Number.NaN, 2, 3]
+
     expect(filterFalsy(arr)).toStrictEqual([1, 2, 3])
   })
 })
@@ -522,6 +542,7 @@ describe(filterFalsy, () => {
 describe(groupBy, () => {
   it('should group numeric and string keys using object property semantics', () => {
     const symbol = Symbol('1')
+
     expect(groupBy([1, '1', 1, symbol], value => value)).toStrictEqual({
       1: [1, '1', 1],
       [symbol]: [symbol],
@@ -558,6 +579,7 @@ describe(groupBy, () => {
       { name: 'Charlie', age: 30 },
     ]
     const result = groupBy(data, item => String(item.age))
+
     expect(result).toStrictEqual({
       '25': [{ name: 'Bob', age: 25 }],
       '30': [
@@ -574,6 +596,7 @@ describe(groupBy, () => {
       { name: 'Charlie', age: 30 },
     ]
     const result = groupBy(data, item => item.name.length)
+
     expect(result).toStrictEqual({
       '3': [{ name: 'Bob', age: 25 }],
       '5': [{ name: 'Alice', age: 30 }],
@@ -592,6 +615,7 @@ describe(groupBy, () => {
       { id: 3, type: 'a' },
     ]
     const result = groupBy(data, item => item.type)
+
     expect(result).toStrictEqual({
       a: [
         { id: 1, type: 'a' },
@@ -604,6 +628,7 @@ describe(groupBy, () => {
   it('should work with primitive array using function', () => {
     const data = ['apple', 'banana', 'apricot', 'blueberry']
     const result = groupBy(data, item => item[0]!)
+
     expect(result).toStrictEqual({
       a: ['apple', 'apricot'],
       b: ['banana', 'blueberry'],
@@ -618,6 +643,7 @@ describe(keyBy, () => {
       { key: '1', label: 'middle' },
       { key: 1, label: 'last' },
     ]
+
     expect(keyBy(rows, 'key')).toStrictEqual({ 1: rows[2] })
   })
 
@@ -720,6 +746,7 @@ describe(orderBy, () => {
 
   it('should support selector functions and return a copy without selectors', () => {
     const values = ['aaa', 'b', 'cc']
+
     expect(orderBy(values, value => value.length)).toStrictEqual([
       'b',
       'cc',
@@ -727,6 +754,7 @@ describe(orderBy, () => {
     ])
 
     const copied = orderBy(values, [])
+
     expect(copied).toStrictEqual(values)
     expect(copied).not.toBe(values)
   })
@@ -749,6 +777,7 @@ describe(orderBy, () => {
 describe(isArrayEqual, () => {
   it('should compare sparse slots symmetrically as undefined', () => {
     const sparse = [1, 2]
+
     delete sparse[0]
 
     expect(isArrayEqual(sparse, [9, 2])).toBeFalsy()
@@ -790,12 +819,14 @@ describe(isArrayEqual, () => {
 describe(removeArrayItem, () => {
   it('should remove the first matching item from a copy', () => {
     const arr = [1, 2, 3, 4]
+
     expect(removeArrayItem(arr, 3)).toStrictEqual([1, 2, 4])
     expect(arr).toStrictEqual([1, 2, 3, 4])
   })
 
   it('should remove only first occurrence', () => {
     const arr = [1, 2, 3, 2, 4]
+
     expect(removeArrayItem(arr, 2)).toStrictEqual([1, 3, 2, 4])
     expect(arr).toStrictEqual([1, 2, 3, 2, 4])
   })
@@ -803,12 +834,14 @@ describe(removeArrayItem, () => {
   it('should return a new copy when item is not found', () => {
     const arr = [1, 2, 3]
     const result = removeArrayItem(arr, 5)
+
     expect(result).toStrictEqual(arr)
     expect(result).not.toBe(arr)
   })
 
   it('should handle empty array', () => {
     const arr: number[] = []
+
     expect(removeArrayItem(arr, 1)).toStrictEqual([])
     expect(arr).toStrictEqual([])
   })
@@ -817,6 +850,7 @@ describe(removeArrayItem, () => {
 describe(removeArrayItemInPlace, () => {
   it('should mutate the source and report whether an item was removed', () => {
     const arr = [1, 2, 3]
+
     expect(removeArrayItemInPlace(arr, 2)).toBeTruthy()
     expect(arr).toStrictEqual([1, 3])
     expect(removeArrayItemInPlace(arr, 4)).toBeFalsy()
@@ -832,12 +866,14 @@ describe(shuffle, () => {
   it('should return array with same length', () => {
     const arr = [1, 2, 3, 4, 5]
     const shuffled = shuffle([...arr])
+
     expect(shuffled).toHaveLength(arr.length)
   })
 
   it('should contain all original elements', () => {
     const arr = [1, 2, 3, 4, 5]
     const shuffled = shuffle([...arr])
+
     expect([...shuffled].sort((left, right) => left - right)).toStrictEqual(arr)
   })
 
@@ -852,6 +888,7 @@ describe(shuffle, () => {
   it('should not mutate original array', () => {
     const arr = [1, 2, 3, 4, 5]
     const result = shuffle(arr)
+
     expect(result).not.toBe(arr)
     expect(arr).toStrictEqual([1, 2, 3, 4, 5])
   })
@@ -859,6 +896,7 @@ describe(shuffle, () => {
   it('should handle array with duplicate values', () => {
     const arr = [1, 1, 2, 2, 3]
     const shuffled = shuffle([...arr])
+
     expect([...shuffled].sort((left, right) => left - right)).toStrictEqual([
       1, 1, 2, 2, 3,
     ])
@@ -868,6 +906,7 @@ describe(shuffle, () => {
 describe(shuffleInPlace, () => {
   it('should mutate and return the source array', () => {
     const arr = [1, 2, 3, 4, 5]
+
     expect(shuffleInPlace(arr)).toBe(arr)
     expect([...arr].sort((left, right) => left - right)).toStrictEqual([
       1, 2, 3, 4, 5,

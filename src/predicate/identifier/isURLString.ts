@@ -1,5 +1,8 @@
 import { isString } from '../primitive'
 
+/**
+ * String accepted by the URL constructor without a base URL.
+ */
 export type URLString = string & { readonly __brand: 'URLString' }
 
 /**
@@ -20,9 +23,11 @@ export function isURLString(value: unknown): value is URLString {
   if (!isString(value)) {
     return false
   }
+
   try {
     // eslint-disable-next-line no-new
     new URL(value)
+
     return true
   } catch {
     return false

@@ -1,12 +1,34 @@
+/**
+ * Descriptor policy and source-to-clone mapping shared by recursive calls.
+ */
 interface CloneDeepContext {
+  /**
+   * Whether copied descriptors should permit deletion.
+   */
   descriptorsConfigurable: boolean
+  /**
+   * Previously allocated clones keyed by source identity, including
+   * incomplete clones in cycles.
+   */
   hash: WeakMap<object, unknown>
 }
 
+/**
+ * Controls whether copied properties may be removed during subsequent
+ * cleaning.
+ */
 interface CloneDeepInternalOptions {
+  /**
+   * Make copied descriptors configurable so cleaning can delete properties
+   * from the clone.
+   * @default false
+   */
   descriptorsConfigurable?: boolean
 }
 
+/**
+ * Clones a data value or copies accessor functions without invoking them.
+ */
 function cloneDescriptor(
   descriptor: PropertyDescriptor,
   context: CloneDeepContext,
@@ -15,7 +37,7 @@ function cloneDescriptor(
     'value' in descriptor
       ? {
           ...descriptor,
-          value: cloneDeepValue(descriptor.value, context),
+          value: cloneDeepValue<unknown>(descriptor.value, context),
         }
       : { ...descriptor }
 
@@ -26,6 +48,10 @@ function cloneDescriptor(
   return clonedDescriptor
 }
 
+/**
+ * Copies own descriptors, including symbols and non-enumerable properties,
+ * except keys handled by the caller.
+ */
 function copyOwnProperties(
   source: object,
   target: object,
@@ -35,6 +61,7 @@ function copyOwnProperties(
   for (const key of Reflect.ownKeys(source)) {
     if (!skippedKeys.has(key)) {
       const descriptor = Object.getOwnPropertyDescriptor(source, key)
+
       if (descriptor) {
         Object.defineProperty(target, key, cloneDescriptor(descriptor, context))
       }
@@ -42,20 +69,31 @@ function copyOwnProperties(
   }
 }
 
+/**
+ * Restores the source prototype when a built-in constructor created the clone
+ * with a different prototype.
+ */
 function preservePrototype(source: object, target: object): void {
-  const sourcePrototype = Object.getPrototypeOf(source)
-  if (Object.getPrototypeOf(target) !== sourcePrototype) {
+  const sourcePrototype = Reflect.getPrototypeOf(source)
+
+  if (Reflect.getPrototypeOf(target) !== sourcePrototype) {
     Object.setPrototypeOf(target, sourcePrototype)
   }
 }
 
+/**
+ * Copies present indexes before restoring the original length descriptor,
+ * preserving holes and trailing empty slots.
+ */
 function cloneArray(value: unknown[], context: CloneDeepContext): unknown[] {
   const result: unknown[] = []
+
   preservePrototype(value, result)
   context.hash.set(value, result)
   copyOwnProperties(value, result, context, new Set(['length']))
 
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length')
+
   if (lengthDescriptor) {
     Object.defineProperty(result, 'length', lengthDescriptor)
   }
@@ -63,6 +101,10 @@ function cloneArray(value: unknown[], context: CloneDeepContext): unknown[] {
   return result
 }
 
+/**
+ * Recreates a data view or typed array over the supplied buffer with its
+ * original offset and length.
+ */
 function cloneArrayBufferView<T extends ArrayBufferView>(
   value: T,
   buffer: ArrayBufferLike,
@@ -81,90 +123,137 @@ function cloneArrayBufferView<T extends ArrayBufferView>(
     length?: number,
   ) => T
   const length = 'length' in value ? (value.length as number) : undefined
+
   return new TypedArray(buffer, value.byteOffset, length)
 }
 
+/**
+ * Copies the bytes and registers the new buffer before following references
+ * in its own properties.
+ */
 function cloneBufferShell<Buffer extends ArrayBuffer | SharedArrayBuffer>(
   value: Buffer,
   context: CloneDeepContext,
 ): Buffer {
-  // oxlint-disable-next-line unicorn/prefer-spread
   const result = value.slice(0) as Buffer
+
   preservePrototype(value, result)
   context.hash.set(value, result)
+
   return result
 }
 
+/**
+ * Copies the timestamp and any additional own properties.
+ */
 function cloneDate(value: Date, context: CloneDeepContext): Date {
-  // oxlint-disable-next-line unicorn/consistent-date-clone
   const result = new Date(value.getTime())
+
   preservePrototype(value, result)
   context.hash.set(value, result)
   copyOwnProperties(value, result, context)
+
   return result
 }
 
+/**
+ * Preserves the pattern, flags, and non-configurable `lastIndex` descriptor.
+ */
 function cloneRegExp(value: RegExp, context: CloneDeepContext): RegExp {
   const result = new RegExp(value.source, value.flags)
+
   preservePrototype(value, result)
   context.hash.set(value, result)
   const lastIndexDescriptor = Object.getOwnPropertyDescriptor(
     value,
     'lastIndex',
   )
+
   if (lastIndexDescriptor) {
     Object.defineProperty(result, 'lastIndex', lastIndexDescriptor)
   }
+
   copyOwnProperties(value, result, context, new Set(['lastIndex']))
+
   return result
 }
 
+/**
+ * Clones keys and values using the same reference map so shared objects stay
+ * shared.
+ */
 function cloneMap(
   value: Map<unknown, unknown>,
   context: CloneDeepContext,
 ): Map<unknown, unknown> {
   const result = new Map()
+
   preservePrototype(value, result)
   context.hash.set(value, result)
+
   for (const [key, item] of value) {
     result.set(cloneDeepValue(key, context), cloneDeepValue(item, context))
   }
+
   copyOwnProperties(value, result, context)
+
   return result
 }
 
+/**
+ * Clones set members in insertion order and copies attached properties.
+ */
 function cloneSet(
   value: Set<unknown>,
   context: CloneDeepContext,
 ): Set<unknown> {
   const result = new Set()
+
   preservePrototype(value, result)
   context.hash.set(value, result)
+
   for (const item of value) {
     result.add(cloneDeepValue(item, context))
   }
+
   copyOwnProperties(value, result, context)
+
   return result
 }
 
+/**
+ * Copies the buffer contents and recursively clones its own properties.
+ */
 function cloneArrayBuffer(
   value: ArrayBuffer,
   context: CloneDeepContext,
 ): ArrayBuffer {
   const result = cloneBufferShell(value, context)
+
   copyOwnProperties(value, result, context)
+
   return result
 }
 
+/**
+ * Creates independent shared storage and copies properties attached to the
+ * original buffer.
+ */
 function cloneSharedArrayBuffer(
   value: SharedArrayBuffer,
   context: CloneDeepContext,
 ): SharedArrayBuffer {
   const result = cloneBufferShell(value, context)
+
   copyOwnProperties(value, result, context)
+
   return result
 }
 
+/**
+ * Reuses the cloned backing buffer for all views that shared the original
+ * buffer.
+ */
 function cloneView<T extends ArrayBufferView>(
   value: T,
   context: CloneDeepContext,
@@ -175,23 +264,36 @@ function cloneView<T extends ArrayBufferView>(
     (cachedBuffer as ArrayBufferLike | undefined) ??
     cloneBufferShell(sourceBuffer, context)
   const result = cloneArrayBufferView(value, buffer)
+
   preservePrototype(value, result)
   context.hash.set(value, result)
   copyOwnProperties(value, result, context)
-  if (!cachedBuffer) {
+
+  // Register the view first because a property on the buffer may point back to it.
+  if (cachedBuffer === undefined) {
     copyOwnProperties(sourceBuffer, buffer, context)
   }
+
   return result
 }
 
+/**
+ * Creates a clone with the original prototype without calling its
+ * constructor.
+ */
 function cloneObject(value: object, context: CloneDeepContext): object {
-  const result = Object.create(Object.getPrototypeOf(value)) as object
+  const result = Object.create(Reflect.getPrototypeOf(value)) as object
+
   context.hash.set(value, result)
   copyOwnProperties(value, result, context)
+
   return result
 }
 
-// oxlint-disable-next-line complexity
+/**
+ * Reuses earlier clones for repeated references. Functions and unsupported
+ * built-ins retain their identity.
+ */
 function cloneDeepValue<T>(value: T, context: CloneDeepContext): T {
   if (
     (typeof value !== 'object' && typeof value !== 'function') ||
@@ -248,6 +350,7 @@ function cloneDeepValue<T>(value: T, context: CloneDeepContext): T {
     Symbol.toStringTag in value
       ? undefined
       : Object.prototype.toString.call(value)
+
   if (tag !== '[object Object]' && tag !== '[object Error]') {
     return value
   }

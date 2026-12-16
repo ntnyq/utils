@@ -20,6 +20,7 @@ function createDeepTree(depth: number): TreeNode {
 
   for (let index = 1; index < depth; index++) {
     const child: TreeNode = { id: String(index) }
+
     currentNode.children = [child]
     currentNode = child
   }
@@ -134,6 +135,7 @@ describe(listToTree, () => {
       { id: 'a', parentId: 'b' },
       { id: 'b', parentId: 'a' },
     ]
+
     expect(() => listToTree(cycle)).toThrow(TypeError)
     expect(listToTree(cycle, { cycleStrategy: 'root' })).toStrictEqual([
       { id: 'a', parentId: 'b', children: [] },
@@ -153,6 +155,7 @@ describe(listToTree, () => {
     }
 
     const item = new Item('root', null)
+
     Object.defineProperty(item, 'hidden', {
       enumerable: false,
       value: 'value',
@@ -201,9 +204,11 @@ describe(walkTree, () => {
       if (node.id === 'skip') {
         return 'skip'
       }
+
       if (node.id === 'stop') {
         return 'stop'
       }
+
       return undefined
     })
 
@@ -251,6 +256,7 @@ describe(walkTree, () => {
     }
 
     const root: CustomNode = { id: 'root' }
+
     root.nodes = [{ id: 'child', nodes: [root] }]
     const visited: string[] = []
 
@@ -364,6 +370,7 @@ describe(mapTree, () => {
   it('should skip circular child references when configured', () => {
     const root: TreeNode = { id: 'root' }
     const child: TreeNode = { id: 'child', children: [root] }
+
     root.children = [child]
 
     const result = mapTree(

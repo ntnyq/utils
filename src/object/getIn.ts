@@ -1,9 +1,22 @@
+/**
+ * A property key or numeric index identifying one step in a nested path.
+ */
 export type PathSegment = string | number | symbol
+
+/**
+ * A delimited string or an explicit list of segments, which can include
+ * symbols.
+ */
 export type PathInput = string | readonly PathSegment[]
 
+/**
+ * Controls string path splitting and the fallback for unresolved values.
+ */
 export interface GetInOptions<DefaultValue = undefined> {
   /**
-   * Default value returned when path does not exist.
+   * Fallback when the value is missing or undefined. For an empty path,
+   * this also applies to a nullish target.
+   * @default undefined
    */
   defaultValue?: DefaultValue
 
@@ -15,6 +28,10 @@ export interface GetInOptions<DefaultValue = undefined> {
   separator?: string
 }
 
+/**
+ * Follows a tuple of keys through the source type, yielding `unknown` for an
+ * unrecognized step.
+ */
 export type PathValue<
   T,
   P extends readonly PathSegment[],
@@ -32,6 +49,10 @@ export type PathValue<
       : unknown
   : T
 
+/**
+ * Copies segment arrays unchanged. For strings, drops empty segments and
+ * converts digit-only segments to numbers.
+ */
 function normalizePath(path: PathInput, separator: string): PathSegment[] {
   if (typeof path !== 'string') {
     return [...path]
@@ -48,19 +69,19 @@ function normalizePath(path: PathInput, separator: string): PathSegment[] {
 }
 
 /**
- * Safely gets a nested value by path.
+ * Reads a nested value by following a sequence of property keys.
  * @param target - Source object.
- * @param path - Dot-path string or path segments.
- * @param options - Path options.
- * @returns Nested value or default value when not found.
+ * @param path - Property keys in traversal order.
+ * @returns The nested value or `undefined` when the path cannot be resolved.
  *
  * @example
  *
  * ```typescript
  * import { getIn } from '@ntnyq/utils'
  *
- * const result = getIn({ user: { profile: { name: 'A' } } }, 'user.profile.name')
- * console.log(result) // => 'A'
+ * const data = { user: { name: 'Alice' } }
+ * getIn(data, ['user', 'name']) // => 'Alice'
+ * getIn(data, 'user.role', { defaultValue: 'guest' }) // => 'guest'
  * ```
  */
 export function getIn<T, const P extends readonly PathSegment[]>(
@@ -68,23 +89,36 @@ export function getIn<T, const P extends readonly PathSegment[]>(
   path: P,
 ): PathValue<T, P> | undefined
 
+/**
+ * Reads a segment path with a fallback for missing or undefined values.
+ * @param target - Source object.
+ * @param path - Property keys in traversal order.
+ * @param options - Supplies the fallback value.
+ */
 export function getIn<T, const P extends readonly PathSegment[], DefaultValue>(
   target: T,
   path: P,
   options: GetInOptions<DefaultValue>,
 ): PathValue<T, P> | DefaultValue
 
+/**
+ * Reads a delimited path, skipping empty segments and converting digit-only
+ * segments to numbers.
+ * @param target - Source object.
+ * @param path - Delimited property names.
+ * @param options - String separator and fallback for unresolved values.
+ */
 export function getIn<T, DefaultValue = undefined>(
   target: T,
   path: string,
   options?: GetInOptions<DefaultValue>,
-): unknown | DefaultValue
+): unknown
 
 export function getIn<T, DefaultValue = undefined>(
   target: T,
   path: PathInput,
   options: GetInOptions<DefaultValue> = {},
-): unknown | DefaultValue {
+): unknown {
   const { defaultValue, separator = '.' } = options
   const segments = normalizePath(path, separator)
 
@@ -96,11 +130,11 @@ export function getIn<T, DefaultValue = undefined>(
 
   for (const segment of segments) {
     if (current === null || current === undefined) {
-      return defaultValue as DefaultValue
+      return defaultValue
     }
 
     if (typeof current !== 'object' && typeof current !== 'function') {
-      return defaultValue as DefaultValue
+      return defaultValue
     }
 
     current = (current as Record<PathSegment, unknown>)[segment]

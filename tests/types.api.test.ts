@@ -89,7 +89,7 @@ describe('public API types', () => {
 
   it('should exclude falsy literal types with isTruthy', () => {
     const values: (0 | 0n | 1 | '' | false | true | null | undefined)[] = [1]
-    // oxlint-disable-next-line unicorn/no-array-callback-reference -- Verify type guard inference through the filter overload.
+
     expectTypeOf(values.filter(isTruthy)).toEqualTypeOf<(1 | true)[]>()
   })
 
@@ -103,6 +103,7 @@ describe('public API types', () => {
 
   it('should account for returnOriginal in widened integer options', () => {
     const options: ToIntegerOptions = { onError: 'returnOriginal' }
+
     expectTypeOf(toInteger('invalid', options)).toEqualTypeOf<number | string>()
     expectTypeOf(
       toInteger('invalid', { onError: 'useDefault' }),
@@ -221,29 +222,37 @@ describe('public API types', () => {
     if (isDate(date)) {
       expectTypeOf(date).toEqualTypeOf<Date>()
     }
+
     if (isNonEmptyMap<string, number>(map)) {
       expectTypeOf(map).toEqualTypeOf<Map<string, number>>()
     }
+
     if (isNonEmptyObject(objectValue)) {
       expectTypeOf(objectValue).toEqualTypeOf<object>()
     }
+
     if (isNonEmptySet<string>(set)) {
       expectTypeOf(set).toEqualTypeOf<Set<string>>()
     }
+
     if (isPrimitive(primitive)) {
       expectTypeOf(primitive).toEqualTypeOf<
         bigint | boolean | number | string | symbol | null | undefined
       >()
     }
+
     if (isURLString(url)) {
       expectTypeOf(url).toEqualTypeOf<URLString>()
     }
+
     if (isWeakMap<object, number>(weakMap)) {
       expectTypeOf(weakMap).toEqualTypeOf<WeakMap<object, number>>()
     }
+
     if (isWeakSet<object>(weakSet)) {
       expectTypeOf(weakSet).toEqualTypeOf<WeakSet<object>>()
     }
+
     if (isWhitespaceString(whitespace)) {
       expectTypeOf(whitespace).toEqualTypeOf<Whitespace>()
       expectTypeOf(whitespace).toMatchTypeOf<string>()
@@ -253,8 +262,9 @@ describe('public API types', () => {
   it('should infer mapped trees and property grouping', () => {
     const nodes = [{ id: 1, children: [] }] as const
     const flattened = flattenTree(nodes, {
-      map: ({ node, parent, path }) =>
-        `${node.id}:${parent?.id ?? 0}:${path.length}`,
+      map({ node, parent, path }) {
+        return `${node.id}:${parent?.id ?? 0}:${path.length}`
+      },
     })
     const grouped = groupBy(
       [
@@ -282,6 +292,7 @@ describe('public API types', () => {
     ]
     const result = differenceBy(source, [{ id: 2, name: 'Robert' }], item => {
       expectTypeOf(item).toEqualTypeOf<User>()
+
       return item.id
     })
 
@@ -354,6 +365,7 @@ describe('public API types', () => {
       (value, key) => {
         expectTypeOf(value).toEqualTypeOf<1 | 'value'>()
         expectTypeOf(key).toEqualTypeOf<'count' | 'label'>()
+
         return String(value)
       },
     )

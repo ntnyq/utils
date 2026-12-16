@@ -43,7 +43,10 @@ export function findLastIndex<T>(
       : Math.min(startIndex, length - 1)
 
   for (let index = lastIndex; index >= 0; index--) {
-    if (predicate(array[index]!, index, array)) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Visit every in-bounds index, including sparse slots.
+    const matches = Boolean(predicate(array[index]!, index, array))
+
+    if (matches) {
       return index
     }
   }

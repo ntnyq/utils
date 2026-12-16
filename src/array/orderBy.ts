@@ -1,11 +1,29 @@
 // Separate overloads preserve callback contextual typing.
 // oxlint-disable typescript/unified-signatures
 
+/**
+ * Ascending or descending order for a sort key.
+ */
 export type OrderByDirection = 'asc' | 'desc'
+
+/**
+ * Placement of missing values, NaN, and invalid dates in either direction.
+ */
 export type OrderByNulls = 'first' | 'last'
+
+/**
+ * Value types supported by the built-in sort comparator.
+ */
 export type OrderByComparable = bigint | boolean | Date | number | string
+
+/**
+ * A sort key that may be missing.
+ */
 export type OrderByValue = OrderByComparable | null | undefined
 
+/**
+ * Keys whose non-nullish property values can be compared by {@link orderBy}.
+ */
 type OrderableKey<T> = {
   [Key in keyof T]-?: Exclude<
     T[Key],
@@ -15,8 +33,14 @@ type OrderableKey<T> = {
     : never
 }[keyof T]
 
+/**
+ * A property key or callback that extracts a sort value from an item.
+ */
 export type OrderBySelector<T> = OrderableKey<T> | ((item: T) => OrderByValue)
 
+/**
+ * Controls sort direction, empty values, and string comparison.
+ */
 export interface OrderByOptions {
   /**
    * Sort direction for every selector, or one direction per selector.
@@ -45,14 +69,35 @@ export interface OrderByOptions {
   collator?: Intl.Collator
 }
 
+/**
+ * Ascending precedence for values of different types, without coercion.
+ */
 const ORDER_VALUE_RANK = {
+  /**
+   * Big integers follow booleans.
+   */
   bigint: 1,
+  /**
+   * Booleans sort first.
+   */
   boolean: 0,
+  /**
+   * Dates follow numbers.
+   */
   date: 3,
+  /**
+   * Numbers follow big integers.
+   */
   number: 2,
+  /**
+   * Strings sort last.
+   */
   string: 4,
 } as const
 
+/**
+ * Checks whether the configured null placement applies to a sort value.
+ */
 function isEmptyOrderValue(value: OrderByValue): boolean {
   return (
     value === null ||
@@ -62,22 +107,32 @@ function isEmptyOrderValue(value: OrderByValue): boolean {
   )
 }
 
+/**
+ * Looks up the type precedence of a non-empty sort value.
+ */
 function getValueRank(value: OrderByComparable): number {
   if (typeof value === 'boolean') {
     return ORDER_VALUE_RANK.boolean
   }
+
   if (typeof value === 'bigint') {
     return ORDER_VALUE_RANK.bigint
   }
+
   if (typeof value === 'number') {
     return ORDER_VALUE_RANK.number
   }
+
   if (value instanceof Date) {
     return ORDER_VALUE_RANK.date
   }
+
   return ORDER_VALUE_RANK.string
 }
 
+/**
+ * Compares strings using the supplied collator or UTF-16 code unit order.
+ */
 function compareStrings(
   left: string,
   right: string,
@@ -86,12 +141,17 @@ function compareStrings(
   if (collator) {
     return collator.compare(left, right)
   }
+
   if (left === right) {
     return 0
   }
+
   return left < right ? -1 : 1
 }
 
+/**
+ * Compares non-empty values by type first, then by value within each type.
+ */
 function compareValues(
   left: OrderByComparable,
   right: OrderByComparable,
@@ -107,6 +167,7 @@ function compareValues(
 
   const leftRank = getValueRank(left)
   const rightRank = getValueRank(right)
+
   if (leftRank !== rightRank) {
     return leftRank - rightRank
   }
@@ -114,9 +175,13 @@ function compareValues(
   if (left === right) {
     return 0
   }
+
   return left < right ? -1 : 1
 }
 
+/**
+ * Rejects unsupported selector results before sorting starts.
+ */
 function assertOrderByValue(value: unknown): asserts value is OrderByValue {
   if (
     value === null ||
@@ -133,6 +198,18 @@ function assertOrderByValue(value: unknown): asserts value is OrderByValue {
   throw new TypeError('Order selector must return a comparable value')
 }
 
+/**
+ * Distinguishes a list of sort criteria from a single key or callback.
+ */
+function isSelectorList<T>(
+  selectors: OrderBySelector<T> | readonly OrderBySelector<T>[],
+): selectors is readonly OrderBySelector<T>[] {
+  return Array.isArray(selectors)
+}
+
+/**
+ * Rejects unknown sort directions and null placements.
+ */
 function validateOptions(options: OrderByOptions): void {
   const { directions = 'asc', nulls = 'last' } = options
   const values = Array.isArray(directions) ? directions : [directions]
@@ -140,11 +217,16 @@ function validateOptions(options: OrderByOptions): void {
   if (values.some(direction => direction !== 'asc' && direction !== 'desc')) {
     throw new TypeError('Sort direction must be "asc" or "desc"')
   }
-  if (nulls !== 'first' && nulls !== 'last') {
+
+  if (!['first', 'last'].includes(nulls)) {
     throw new TypeError('Null position must be "first" or "last"')
   }
 }
 
+/**
+ * Resolves a shared or per-selector direction, using ascending order for
+ * omitted entries.
+ */
 function getDirection(
   directions: OrderByDirection | readonly OrderByDirection[],
   index: number,
@@ -154,6 +236,10 @@ function getDirection(
     : (directions[index] ?? 'asc')
 }
 
+/**
+ * Evaluates a selector and validates its result. Property access on a nullish
+ * item yields `undefined`.
+ */
 function selectValue<T>(item: T, selector: OrderBySelector<T>): OrderByValue {
   let value: unknown
 
@@ -166,9 +252,14 @@ function selectValue<T>(item: T, selector: OrderBySelector<T>): OrderByValue {
   }
 
   assertOrderByValue(value)
+
   return value
 }
 
+/**
+ * Applies null placement before reversing non-empty comparisons for
+ * descending order.
+ */
 function compareSelectedValues(
   left: OrderByValue,
   right: OrderByValue,
@@ -182,9 +273,11 @@ function compareSelectedValues(
   if (leftIsEmpty && rightIsEmpty) {
     return 0
   }
+
   if (leftIsEmpty) {
     return nulls === 'first' ? -1 : 1
   }
+
   if (rightIsEmpty) {
     return nulls === 'first' ? 1 : -1
   }
@@ -194,6 +287,7 @@ function compareSelectedValues(
     right as OrderByComparable,
     collator,
   )
+
   return direction === 'desc' ? -compared : compared
 }
 
@@ -204,7 +298,7 @@ function compareSelectedValues(
  * use the configured null position independently of sort direction.
  *
  * @param array - Source array.
- * @param selectors - Property keys or selectors, evaluated in priority order.
+ * @param selector - Callback that extracts a sort value from each item.
  * @param options - Direction, null placement, and string comparison options.
  * @returns A sorted copy of the source array.
  *
@@ -212,6 +306,8 @@ function compareSelectedValues(
  *
  * ```typescript
  * import { orderBy } from '@ntnyq/utils'
+ *
+ * orderBy([2, 1, 3], value => value) // => [1, 2, 3]
  *
  * const rows = [
  *   { team: 'b', score: 1 },
@@ -222,6 +318,7 @@ function compareSelectedValues(
  * const result = orderBy(rows, ['team', 'score'], {
  *   directions: ['asc', 'desc'],
  * })
+ * console.log(result.map(row => row.score)) // => [2, 1, 1]
  * ```
  */
 export function orderBy<T>(
@@ -230,12 +327,25 @@ export function orderBy<T>(
   options?: OrderByOptions,
 ): T[]
 
+/**
+ * Stably sorts a copy of the array by the selected property.
+ * @param array - Source array.
+ * @param selector - Property to compare on each item.
+ * @param options - Direction, null placement, and string comparison options.
+ */
 export function orderBy<T>(
   array: readonly T[],
   selector: OrderableKey<T>,
   options?: OrderByOptions,
 ): T[]
 
+/**
+ * Stably sorts a copy of the array by multiple criteria.
+ * @param array - Source array.
+ * @param selectors - Keys or callbacks in priority order. An empty list
+ * preserves the input order.
+ * @param options - Directions, null placement, and string comparison options.
+ */
 export function orderBy<T>(
   array: readonly T[],
   selectors: readonly OrderBySelector<T>[],
@@ -249,7 +359,10 @@ export function orderBy<T>(
 ): T[] {
   validateOptions(options)
 
-  const normalizedSelectors = Array.isArray(selectors) ? selectors : [selectors]
+  const normalizedSelectors = isSelectorList(selectors)
+    ? selectors
+    : [selectors]
+
   if (normalizedSelectors.length === 0) {
     return [...array]
   }
@@ -269,8 +382,8 @@ export function orderBy<T>(
         selectorIndex < normalizedSelectors.length;
         selectorIndex++
       ) {
-        const leftValue = leftEntry.values[selectorIndex]!
-        const rightValue = rightEntry.values[selectorIndex]!
+        const leftValue = leftEntry.values[selectorIndex]
+        const rightValue = rightEntry.values[selectorIndex]
         const compared = compareSelectedValues(
           leftValue,
           rightValue,
@@ -278,6 +391,7 @@ export function orderBy<T>(
           nulls,
           collator,
         )
+
         if (compared !== 0) {
           return compared
         }

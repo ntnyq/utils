@@ -16,7 +16,9 @@
  */
 export function removeArrayItem<T>(array: readonly T[], value: T): T[] {
   const result = [...array]
+
   removeArrayItemInPlace(result, value)
+
   return result
 }
 
@@ -37,7 +39,9 @@ export function removeArrayItem<T>(array: readonly T[], value: T): T[] {
  * ```
  */
 export function removeArrayItemInPlace<T>(array: T[], value: T): boolean {
-  if (!array) {
+  const hasInput = Boolean(array)
+
+  if (!hasInput) {
     return false
   }
 
@@ -45,6 +49,7 @@ export function removeArrayItemInPlace<T>(array: T[], value: T): boolean {
 
   if (index !== -1) {
     array.splice(index, 1)
+
     return true
   }
 

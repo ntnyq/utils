@@ -1,3 +1,8 @@
+import type { AnyFn } from '../types'
+
+/**
+ * Selects how {@link throttle} schedules calls during the delay interval.
+ */
 export interface ThrottleDebounceOptions {
   /**
    * Use debounce behavior when calling {@link throttle}.
@@ -7,6 +12,9 @@ export interface ThrottleDebounceOptions {
   isDebounce?: boolean
 }
 
+/**
+ * Rejects negative or non-finite delays in milliseconds.
+ */
 function assertValidDelay(delay: number): void {
   if (!Number.isFinite(delay) || delay < 0) {
     throw new RangeError('Delay must be a non-negative finite number')
@@ -14,25 +22,26 @@ function assertValidDelay(delay: number): void {
 }
 
 /**
- * Throttle a function to limit its execution to a maximum of once per a specified time interval.
+ * Invokes the first call immediately and keeps the latest pending call
+ * for the end of the interval by default.
  *
- * @param delay - Zero or greater delay in milliseconds
- * @param callback - A function to be throttled
- * @param options - throttle options
- * @returns A throttled function
+ * @param delay - Non-negative, finite interval in milliseconds.
+ * @param callback - Function to throttle.
+ * @param options - Scheduling options.
+ * @returns A wrapper with a cancel method for the pending call.
+ *
  * @example
  *
  * ```typescript
  * import { throttle } from '@ntnyq/utils'
  *
  * const onResize = throttle(200, () => console.log('resized'))
- * onResize()
+ * onResize() // Logs 'resized' immediately.
  * ```
- *
  */
 export function throttle<
   // oxlint-disable-next-line typescript/no-invalid-void-type
-  T extends ((...args: any[]) => undefined | void) | undefined | null,
+  T extends AnyFn<undefined | void> | undefined | null,
 >(
   delay: number,
   callback: Exclude<T, undefined | null>,
@@ -54,7 +63,7 @@ export function throttle<
    */
   cancel: () => void
 } {
-  const { isDebounce } = options
+  const { isDebounce = false } = options
 
   if (isDebounce) {
     return debounce(delay, callback)
@@ -90,11 +99,13 @@ export function throttle<
 
   function exec(timestamp = Date.now()) {
     const args = pendingArgs
+
     if (!args) {
       return
     }
 
     const receiver = pendingReceiver
+
     pendingArgs = undefined
     pendingReceiver = undefined
     timeoutId = undefined
@@ -108,17 +119,17 @@ export function throttle<
   ) {
     const now = Date.now()
     const remaining = delay - (now - lastExec)
+
     setPendingCall(this, args)
 
     if (remaining <= 0) {
       clearExistingTimeout()
       exec(now)
+
       return
     }
 
-    if (timeoutId === undefined) {
-      timeoutId = setTimeout(exec, remaining)
-    }
+    timeoutId ??= setTimeout(exec, remaining)
   }
 
   wrapper.cancel = cancel
@@ -131,7 +142,7 @@ export function throttle<
  * invoked after no new calls have arrived for the configured delay.
  * @param delay - The debounce delay in milliseconds.
  * @param callback - The function to debounce.
- * @param options - Compatibility options.
+ * @param _options - Accepted for compatibility. Debouncing always uses the trailing edge.
  * @returns A debounced function with a cancel method.
  *
  * @example
@@ -140,12 +151,12 @@ export function throttle<
  * import { debounce } from '@ntnyq/utils'
  *
  * const onSearch = debounce(300, () => console.log('search'))
- * onSearch()
+ * onSearch() // Logs 'search' after 300 ms without another call.
  * ```
  */
 export function debounce<
   // oxlint-disable-next-line typescript/no-invalid-void-type
-  T extends ((...args: any[]) => undefined | void) | undefined | null,
+  T extends AnyFn<undefined | void> | undefined | null,
 >(
   delay: number,
   callback: Exclude<T, undefined | null>,

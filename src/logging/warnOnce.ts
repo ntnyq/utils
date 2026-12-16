@@ -21,6 +21,7 @@ export function warnOnce(message: string): void {
   if (warned.has(message)) {
     return
   }
+
   warned.add(message)
   // oxlint-disable-next-line no-console
   console.warn(message)

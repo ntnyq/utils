@@ -41,6 +41,7 @@ describe('async utility public API types', () => {
   it('should allow void deferreds to resolve without an argument', () => {
     // oxlint-disable-next-line typescript/no-invalid-void-type -- Verify the no-result generic contract.
     const deferred = createDeferred<void>()
+
     deferred.resolve()
 
     expectTypeOf(deferred.promise).toEqualTypeOf<Promise<void>>()
@@ -48,6 +49,10 @@ describe('async utility public API types', () => {
 
   it('should reject incompatible resolution values', () => {
     const deferred = createDeferred<number>()
+
+    expectTypeOf(deferred.resolve)
+      .parameter(0)
+      .toEqualTypeOf<number | PromiseLike<number>>()
 
     // @ts-expect-error numeric deferreds cannot resolve with a string
     deferred.resolve('invalid')

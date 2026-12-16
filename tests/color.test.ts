@@ -125,6 +125,7 @@ describe('random color helpers', () => {
     expect(match).not.toBeNull()
 
     const groups = match?.groups
+
     expect(groups).toBeDefined()
 
     const channels = [
@@ -149,9 +150,11 @@ describe('random color helpers', () => {
     expect(match).not.toBeNull()
 
     const groups = match?.groups
+
     expect(groups).toBeDefined()
 
     const alpha = Number(groups!['alpha']!)
+
     expect(alpha).toBeGreaterThanOrEqual(0)
     expect(alpha).toBeLessThanOrEqual(1)
   })

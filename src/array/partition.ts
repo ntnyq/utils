@@ -37,8 +37,10 @@ export function partition<T>(
   array.forEach((item, index) => {
     if (predicate(item, index, array)) {
       matched.push(item)
+
       return
     }
+
     unmatched.push(item)
   })
 

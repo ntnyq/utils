@@ -2,8 +2,10 @@ import { isNaN, isNumber, isString } from '../predicate'
 
 /**
  * Converts `value` to a number.
- * @param value The value to process.
- * @returns Returns the number.
+ * @param value - Number or string with a numeric prefix.
+ * @returns The number itself or the result of `Number.parseFloat` for strings.
+ * @throws {TypeError} When the value is unsupported or resolves to NaN.
+ *
  * @example
  *
  * ```typescript
@@ -17,16 +19,20 @@ export function toNumber(value: string | number): number {
   if (!isString(value) && !isNumber(value)) {
     throw new TypeError(`Expected a string or number, got ${typeof value}`)
   }
+
   if (isNaN(value)) {
     throw new TypeError(`Expected a valid number, got NaN`)
   }
+
   if (isString(value)) {
-    // oxlint-disable-next-line unicorn/prefer-number-coercion
     const result = Number.parseFloat(value)
+
     if (isNaN(result)) {
       throw new TypeError(`Expected a valid number, got NaN`)
     }
+
     return result
   }
+
   return value
 }

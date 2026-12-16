@@ -8,11 +8,9 @@ import {
   isArrayEqual,
   mergeArrayable,
   pick,
-  removeArrayItemInPlace,
-  shuffleInPlace,
   unique,
 } from '../src'
-import type { ElementOf } from '../src'
+import type { ElementOf, removeArrayItemInPlace, shuffleInPlace } from '../src'
 
 describe('readonly array inputs', () => {
   it('should infer findLastIndex callback arguments and return a number', () => {
@@ -24,6 +22,7 @@ describe('readonly array inputs', () => {
         expectTypeOf(value).toEqualTypeOf<number>()
         expectTypeOf(index).toEqualTypeOf<number>()
         expectTypeOf(array).toEqualTypeOf<readonly number[]>()
+
         return value > 1
       }),
     ).toEqualTypeOf<number>()
@@ -34,6 +33,7 @@ describe('readonly array inputs', () => {
         (value, index, array) => {
           expectTypeOf(value).toEqualTypeOf<1 | 'a'>()
           expectTypeOf(array).toEqualTypeOf<readonly (1 | 'a')[]>()
+
           return index
         },
         -1,

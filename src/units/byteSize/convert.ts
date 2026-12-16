@@ -4,19 +4,34 @@
  */
 
 /**
- * Storage unit conversion constants
+ * Byte counts for the supported binary storage units.
  */
 export const STORAGE_UNITS = {
+  /**
+   * Base unit for storage conversions.
+   */
   BYTE: 1,
+  /**
+   * Bytes in 1 KiB (1024 bytes).
+   */
   KB: 1024,
-  // oxlint-disable-next-line no-magic-numbers
-  MB: (1024 * 1024) as 1_048_576,
-  // oxlint-disable-next-line no-magic-numbers
-  GB: (1024 * 1024 * 1024) as 1_073_741_824,
-  // oxlint-disable-next-line no-magic-numbers
-  TB: (1024 * 1024 * 1024 * 1024) as 1_099_511_627_776,
+  /**
+   * Bytes in 1 MiB (1024 KiB).
+   */
+  MB: 1_048_576,
+  /**
+   * Bytes in 1 GiB (1024 MiB).
+   */
+  GB: 1_073_741_824,
+  /**
+   * Bytes in 1 TiB (1024 GiB).
+   */
+  TB: 1_099_511_627_776,
 } as const
 
+/**
+ * Unit key for byte conversions using powers of 1024.
+ */
 export type StorageUnit = keyof typeof STORAGE_UNITS
 
 /**
@@ -88,5 +103,6 @@ export function convertStorageUnit(
   toUnit: StorageUnit,
 ): number {
   const bytes = convertToBytes(value, fromUnit)
+
   return convertFromBytes(bytes, toUnit)
 }

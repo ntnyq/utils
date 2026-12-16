@@ -1,7 +1,11 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { isBrowser } from '../src/web/environment'
 
 describe(isBrowser, () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+  })
+
   it('should return false in node-like environment', () => {
     // Ensure no browser globals (use stubGlobal to override)
     vi.stubGlobal('window', undefined)
@@ -11,10 +15,9 @@ describe(isBrowser, () => {
   })
 
   it('should return true when browser globals exist', () => {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const win = {} as any
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
-    const doc = {} as any
+    const win = {}
+    const doc = {}
+
     // Set globals to simulate browser
     vi.stubGlobal('window', win)
     vi.stubGlobal('document', doc)

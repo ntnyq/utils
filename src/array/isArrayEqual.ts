@@ -1,8 +1,9 @@
 /**
- * Check if values of two arrays are equal. Sparse slots are read as undefined.
- * @param array1 - array 1
- * @param array2 - array 2
- * @returns `true` if equal
+ * Compares corresponding items with strict equality. Holes read as `undefined`.
+ * @param array1 - First array.
+ * @param array2 - Second array.
+ * @returns True when lengths match and each pair satisfies `===`.
+ *
  * @example
  *
  * ```typescript
@@ -11,7 +12,6 @@
  * const result = isArrayEqual([1, 2], [1, 2])
  * console.log(result) // => true
  * ```
- *
  */
 export function isArrayEqual(
   array1: readonly unknown[],
@@ -26,5 +26,6 @@ export function isArrayEqual(
       return false
     }
   }
+
   return true
 }

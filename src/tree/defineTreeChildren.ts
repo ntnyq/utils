@@ -18,8 +18,8 @@
  * console.log(node) // => { id: 1, children: [{ id: 2 }] }
  * ```
  */
-export function defineTreeChildren<T extends object>(
-  node: T,
+export function defineTreeChildren(
+  node: object,
   childrenKey: PropertyKey,
   children: unknown[],
 ): void {

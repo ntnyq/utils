@@ -1,12 +1,17 @@
+/**
+ * Native scrolling options plus an optional container for visibility checks.
+ */
 export interface ScrollElementIntoViewOptions extends ScrollIntoViewOptions {
   /**
+   * Container whose bounds determine whether scrolling is needed. Using
+   * the document body delegates directly to the native method.
    * @default `document.body`
    */
   parent?: HTMLElement
 }
 
 /**
- * Scrolls an element into view when it is outside the visible area.
+ * Calls `scrollIntoView` unless a custom container fully encloses the element.
  * @param element - The target element to reveal.
  * @param options - Scrolling behavior and parent container options.
  * @returns Nothing.
@@ -29,6 +34,7 @@ export function scrollElementIntoView(
 
   if (parent === body) {
     element.scrollIntoView(scrollIntoViewOptions)
+
     return
   }
 

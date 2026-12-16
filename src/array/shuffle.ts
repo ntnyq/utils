@@ -37,8 +37,10 @@ export function shuffle<T>(array: readonly T[]): T[] {
 export function shuffleInPlace<T>(array: T[]): T[] {
   for (let i = array.length - 1; i > 0; i--) {
     const j = randomInteger(0, i, { includeMax: true })
-    // @ts-expect-error make TS happy
+
+    // @ts-expect-error Both indices are in bounds, including when T excludes undefined.
     ;[array[i], array[j]] = [array[j], array[i]]
   }
+
   return array
 }

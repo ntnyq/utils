@@ -1,4 +1,7 @@
-const htmlEscapeMap = {
+/**
+ * HTML entities for ampersands, angle brackets, and both kinds of quotes.
+ */
+const htmlEscapeMap: Record<string, string> = {
   '&': '&amp;',
   '<': '&lt;',
   '>': '&gt;',
@@ -6,6 +9,9 @@ const htmlEscapeMap = {
   '"': '&quot;',
 }
 
+/**
+ * Matches the characters encoded by {@link escapeHTML}.
+ */
 const htmlEscapeRegexp = /[&<>'"]/gu
 
 /**
@@ -23,13 +29,13 @@ const htmlEscapeRegexp = /[&<>'"]/gu
  * ```
  */
 export function escapeHTML(str: string): string {
-  return str.replaceAll(
-    htmlEscapeRegexp,
-    char => htmlEscapeMap[char as keyof typeof htmlEscapeMap],
-  )
+  return str.replaceAll(htmlEscapeRegexp, char => htmlEscapeMap[char] ?? char)
 }
 
-const htmlUnescapeMap = {
+/**
+ * Named and decimal references supported by {@link unescapeHTML}.
+ */
+const htmlUnescapeMap: Record<string, string> = {
   '&amp;': '&',
   '&#38;': '&',
   '&lt;': '<',
@@ -42,6 +48,9 @@ const htmlUnescapeMap = {
   '&#34;': '"',
 }
 
+/**
+ * Matches complete supported references, including the terminating semicolon.
+ */
 const htmlUnescapeRegexp = /&(?:amp|#38|lt|#60|gt|#62|apos|#39|quot|#34);/gu
 
 /**
@@ -61,6 +70,6 @@ const htmlUnescapeRegexp = /&(?:amp|#38|lt|#60|gt|#62|apos|#39|quot|#34);/gu
 export function unescapeHTML(str: string): string {
   return str.replaceAll(
     htmlUnescapeRegexp,
-    char => htmlUnescapeMap[char as keyof typeof htmlUnescapeMap],
+    char => htmlUnescapeMap[char] ?? char,
   )
 }

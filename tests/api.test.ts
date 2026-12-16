@@ -1,5 +1,4 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-// oxlint-disable-next-line import/no-namespace -- Inspect the complete public export surface.
 import * as utils from '../src'
 
 describe('public API exports', () => {

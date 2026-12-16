@@ -1,11 +1,24 @@
-// oxlint-disable no-continue
-
 import { defineTreeChildren } from './defineTreeChildren'
 
+/**
+ * Whether to promote every member of a parent cycle to a root or throw.
+ */
 export type FlatTreeCycleStrategy = 'root' | 'throw'
+
+/**
+ * Selects the public builder whose error types and messages should be used.
+ */
 export type FlatTreeErrorMode = 'buildTree' | 'listToTree'
+
+/**
+ * Discard a node with a missing parent, make it a root, or throw.
+ */
 export type FlatTreeOrphanStrategy = 'discard' | 'root' | 'throw'
 
+/**
+ * Source item with the selected child property replaced by a recursive array
+ * of nodes.
+ */
 export type FlatTreeNode<Item, ChildrenKey extends PropertyKey> = Omit<
   Item,
   Extract<keyof Item, ChildrenKey>
@@ -13,32 +26,77 @@ export type FlatTreeNode<Item, ChildrenKey extends PropertyKey> = Omit<
   [Key in ChildrenKey]: FlatTreeNode<Item, ChildrenKey>[]
 }
 
+/**
+ * Resolved policies and selectors shared by the two flat-list tree builders.
+ */
 export interface BuildFlatTreeOptions<
   Item extends object,
   Identifier extends PropertyKey,
   ChildrenKey extends PropertyKey,
 > {
+  /**
+   * Property replaced with the generated child array.
+   */
   childrenKey: ChildrenKey
+  /**
+   * Copy enumerable values or preserve the prototype and own descriptors.
+   */
   cloneStrategy: 'descriptors' | 'enumerable'
+  /**
+   * Policy for nodes that belong to a parent cycle.
+   */
   cycleStrategy: FlatTreeCycleStrategy
+  /**
+   * Public API whose errors the shared builder must produce.
+   */
   errorMode: FlatTreeErrorMode
+  /**
+   * Reads the node identifier before validation.
+   */
   getId: (item: Item) => unknown
+  /**
+   * Reads the parent identifier or a nullish root marker.
+   */
   getParentId: (item: Item) => unknown
+  /**
+   * Policy for a node whose parent is absent from the index.
+   */
   orphanStrategy: FlatTreeOrphanStrategy
+  /**
+   * Parent values that mark roots, compared with `Object.is`.
+   */
   rootParentIds: readonly (Identifier | null | undefined)[]
 }
 
+/**
+ * Validated identifiers and cloned node used during parent linking.
+ */
 interface FlatTreeEntry<
   Item extends object,
   Identifier extends PropertyKey,
   ChildrenKey extends PropertyKey,
 > {
+  /**
+   * Array attached to the clone and populated during linking.
+   */
   children: FlatTreeNode<Item, ChildrenKey>[]
+  /**
+   * Unique key in the node index.
+   */
   id: Identifier
+  /**
+   * Cloned item with the generated child property.
+   */
   node: FlatTreeNode<Item, ChildrenKey>
+  /**
+   * Parent lookup key or a configured root marker.
+   */
   parentId: Identifier | null | undefined
 }
 
+/**
+ * Checks that an identifier is a string, number, or symbol.
+ */
 function isPropertyKey(value: unknown): value is PropertyKey {
   return (
     typeof value === 'string' ||
@@ -47,6 +105,10 @@ function isPropertyKey(value: unknown): value is PropertyKey {
   )
 }
 
+/**
+ * Describes an invalid node or parent identifier using the calling builder's
+ * terminology.
+ */
 function createInvalidIdentifierError(
   errorMode: FlatTreeErrorMode,
   isParent: boolean,
@@ -66,6 +128,9 @@ function createInvalidIdentifierError(
   )
 }
 
+/**
+ * Reports a repeated node identifier using the calling builder's error type.
+ */
 function createDuplicateIdentifierError(
   errorMode: FlatTreeErrorMode,
   id: PropertyKey,
@@ -75,6 +140,9 @@ function createDuplicateIdentifierError(
     : new TypeError(`Duplicate tree item identifier: ${String(id)}`)
 }
 
+/**
+ * Reports a parent cycle using the calling builder's error type.
+ */
 function createCycleError(
   errorMode: FlatTreeErrorMode,
   id: PropertyKey,
@@ -84,6 +152,9 @@ function createCycleError(
     : new TypeError('Tree contains a circular parent relationship')
 }
 
+/**
+ * Reports the identifier of the node whose parent is missing.
+ */
 function createMissingParentError(
   errorMode: FlatTreeErrorMode,
   id: PropertyKey,
@@ -93,6 +164,10 @@ function createMissingParentError(
     : new TypeError(`Missing parent for tree item identifier: ${String(id)}`)
 }
 
+/**
+ * Copies an item using the selected strategy and attaches a fresh, empty
+ * array for its children.
+ */
 function cloneFlatTreeItem<
   Item extends object,
   ChildrenKey extends PropertyKey,
@@ -111,11 +186,16 @@ function cloneFlatTreeItem<
   if (cloneStrategy === 'enumerable') {
     const node = { ...item } as FlatTreeNode<Item, ChildrenKey>
     const children: FlatTreeNode<Item, ChildrenKey>[] = []
+
     defineTreeChildren(node, childrenKey, children)
-    return { children, node }
+
+    return {
+      children,
+      node,
+    }
   }
 
-  const node = Object.create(Object.getPrototypeOf(item)) as FlatTreeNode<
+  const node = Object.create(Reflect.getPrototypeOf(item)) as FlatTreeNode<
     Item,
     ChildrenKey
   >
@@ -123,6 +203,7 @@ function cloneFlatTreeItem<
   for (const key of Reflect.ownKeys(item)) {
     if (key !== childrenKey) {
       const descriptor = Object.getOwnPropertyDescriptor(item, key)
+
       if (descriptor) {
         Object.defineProperty(node, key, descriptor)
       }
@@ -130,10 +211,19 @@ function cloneFlatTreeItem<
   }
 
   const children: FlatTreeNode<Item, ChildrenKey>[] = []
+
   defineTreeChildren(node, childrenKey, children)
-  return { children, node }
+
+  return {
+    children,
+    node,
+  }
 }
 
+/**
+ * Validates identifiers and indexes cloned nodes before linking, so children
+ * can precede their parents.
+ */
 function createFlatTreeEntries<
   Item extends object,
   Identifier extends PropertyKey,
@@ -158,6 +248,7 @@ function createFlatTreeEntries<
     if (!isPropertyKey(idValue)) {
       throw createInvalidIdentifierError(options.errorMode, false)
     }
+
     if (
       parentIdValue !== null &&
       parentIdValue !== undefined &&
@@ -168,6 +259,7 @@ function createFlatTreeEntries<
 
     const id = idValue as Identifier
     const parentId = parentIdValue as Identifier | null | undefined
+
     if (entriesById.has(id)) {
       throw createDuplicateIdentifierError(options.errorMode, id)
     }
@@ -178,13 +270,21 @@ function createFlatTreeEntries<
       options.cloneStrategy,
     )
     const entry = { children, id, node, parentId }
+
     entries.push(entry)
     entriesById.set(id, entry)
   }
 
-  return { entries, entriesById }
+  return {
+    entries,
+    entriesById,
+  }
 }
 
+/**
+ * Follows parent links and collects only identifiers inside cycles, excluding
+ * paths that lead into them.
+ */
 function collectCycleIds<
   Item extends object,
   Identifier extends PropertyKey,
@@ -211,10 +311,13 @@ function collectCycleIds<
       !isRootParent(current.parentId)
     ) {
       const cycleIndex = pathIndexes.get(current.id)
+
+      // Only the path from the first occurrence to this repeat forms a cycle.
       if (cycleIndex !== undefined) {
         for (const id of path.slice(cycleIndex)) {
           cycleIds.add(id)
         }
+
         break
       }
 
@@ -234,6 +337,10 @@ function collectCycleIds<
   return cycleIds
 }
 
+/**
+ * Attaches children in source order and applies root, cycle, and orphan
+ * policies to unlinked nodes.
+ */
 function linkFlatTreeEntries<
   Item extends object,
   Identifier extends PropertyKey,
@@ -313,14 +420,11 @@ export function buildFlatTree<
   items: readonly Item[],
   options: BuildFlatTreeOptions<Item, Identifier, ChildrenKey>,
 ): FlatTreeNode<Item, ChildrenKey>[] {
-  if (options.cycleStrategy !== 'root' && options.cycleStrategy !== 'throw') {
+  if (!['root', 'throw'].includes(options.cycleStrategy)) {
     throw new TypeError('Invalid cycle strategy')
   }
-  if (
-    options.orphanStrategy !== 'discard' &&
-    options.orphanStrategy !== 'root' &&
-    options.orphanStrategy !== 'throw'
-  ) {
+
+  if (!['discard', 'root', 'throw'].includes(options.orphanStrategy)) {
     throw new TypeError('Invalid orphan strategy')
   }
 
@@ -333,6 +437,7 @@ export function buildFlatTree<
 
   if (cycleIds.size > 0 && options.cycleStrategy === 'throw') {
     const firstCycleId = cycleIds.values().next().value
+
     if (firstCycleId !== undefined) {
       throw createCycleError(options.errorMode, firstCycleId)
     }

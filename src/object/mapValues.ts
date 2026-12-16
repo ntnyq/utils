@@ -1,9 +1,17 @@
+/**
+ * Computes a new value from an enumerable property, its key, and the source
+ * object.
+ */
 export type MapValuesMapper<T extends object, Result> = (
   value: T[keyof T],
   key: keyof T,
   object: T,
 ) => Result
 
+/**
+ * Preserves the source keys and assigns the mapper result type to each
+ * property.
+ */
 export type MapValuesResult<T extends object, Result> = {
   [Key in keyof T]: Result
 }
@@ -34,7 +42,8 @@ export function mapValues<T extends object, Result>(
 
   for (const key of Reflect.ownKeys(object)) {
     const descriptor = Object.getOwnPropertyDescriptor(object, key)
-    if (descriptor?.enumerable) {
+
+    if (descriptor?.enumerable === true) {
       Object.defineProperty(result, key, {
         configurable: true,
         enumerable: true,

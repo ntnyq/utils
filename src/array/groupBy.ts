@@ -2,11 +2,12 @@ import { isFunction, isNumber, isSymbol, isString } from '../predicate'
 import type { PropertyKeyOf } from '../types'
 
 /**
- * Groups the elements of an array based on a specified key or a function that returns a key.
+ * Groups items by a property or the result of a selector.
  * Numeric keys are normalized to strings, matching object property semantics.
- * @param array The array to be grouped.
- * @param key A string representing the property name to group by, or a function that takes an item and returns a string key.
- * @returns An object where the keys are the group identifiers and the values are arrays of items that belong to each group.
+ * @param array - Source items in their original order.
+ * @param key - Property name or selector yielding a string, number, or symbol.
+ * @returns An object mapping each group key to its items in source order.
+ * @throws {TypeError} If a group key is not a property key.
  *
  * @example
  *
@@ -14,9 +15,9 @@ import type { PropertyKeyOf } from '../types'
  * import { groupBy } from '@ntnyq/utils'
  *
  * const data = [
- *  { name: 'Alice', age: 30 },
- *  { name: 'Bob', age: 25 },
- *  { name: 'Charlie', age: 30 },
+ *   { name: 'Alice', age: 30 },
+ *   { name: 'Bob', age: 25 },
+ *   { name: 'Charlie', age: 30 },
  * ]
  * const groupedByAge = groupBy(data, 'age')
  *
@@ -33,7 +34,8 @@ import type { PropertyKeyOf } from '../types'
  * // Output:
  * // {
  * //   '3': [{ name: 'Bob', age: 25 }],
- * //   '5': [{ name: 'Alice', age: 30 }, { name: 'Charlie', age: 30 }],
+ * //   '5': [{ name: 'Alice', age: 30 }],
+ * //   '7': [{ name: 'Charlie', age: 30 }],
  * // }
  * ```
  */
@@ -70,6 +72,7 @@ export function groupBy<T>(
     const propertyKey =
       typeof groupKey === 'number' ? String(groupKey) : groupKey
     const group = groups.get(propertyKey)
+
     if (group) {
       group.push(item)
     } else {

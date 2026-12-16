@@ -6,7 +6,8 @@ import { isBrowser } from '../environment'
 
 /**
  * Gets the active global root object.
- * @returns the global root object
+ * @returns The browser window or `globalThis` outside the browser.
+ *
  * @example
  *
  * ```typescript
@@ -15,17 +16,17 @@ import { isBrowser } from '../environment'
  * const root = getGlobalRoot()
  * console.log(root === globalThis) // => true
  * ```
- *
  */
 export function getGlobalRoot(): Window | typeof globalThis {
   return isBrowser() ? window : globalThis
 }
 
 /**
- * Request animation frame
+ * Schedules a callback for the next animation frame.
  *
- * @param fn - callback
- * @returns id
+ * @param fn - Callback receiving the frame timestamp in milliseconds.
+ * @returns A request ID that can be passed to {@link cancelFrame}.
+ *
  * @example
  *
  * ```typescript
@@ -34,31 +35,31 @@ export function getGlobalRoot(): Window | typeof globalThis {
  * const id = requestFrame(() => console.log('paint'))
  * console.log(typeof id) // => 'number'
  * ```
- *
  */
 export function requestFrame(fn: FrameRequestCallback): number {
   const root = getGlobalRoot()
   const raf = root.requestAnimationFrame
+
   return raf.call(root, fn)
 }
 
 /**
- * Cancel animation frame
+ * Cancels a pending animation frame callback.
  *
- * @param id - id
- * @returns void
+ * @param id - Request ID returned by {@link requestFrame}.
+ *
  * @example
  *
  * ```typescript
- * import { cancelFrame } from '@ntnyq/utils'
+ * import { cancelFrame, requestFrame } from '@ntnyq/utils'
  *
- * const id = requestAnimationFrame(() => {})
- * cancelFrame(id)
+ * const id = requestFrame(() => console.log('paint'))
+ * cancelFrame(id) // Prevents the pending callback from logging.
  * ```
- *
  */
 export function cancelFrame(id: number): void {
   const root = getGlobalRoot()
   const caf = root.cancelAnimationFrame
+
   return caf.call(root, id)
 }

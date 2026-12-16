@@ -159,6 +159,7 @@ describe(filterTree, () => {
         contexts.push(
           `${node.id}:${parent?.id ?? 'none'}:${depth}:${index}:${path.length}`,
         )
+
         return node.id === 'target'
       },
       { childrenKey: 'nodes' },
@@ -170,6 +171,7 @@ describe(filterTree, () => {
 
   it('should reject circular child references', () => {
     const node: TreeNode = { id: 'loop' }
+
     node.children = [node]
 
     expect(() => filterTree([node], () => true)).toThrow(RangeError)
@@ -182,6 +184,7 @@ describe(filterTree, () => {
     filterTree(tree, ({ path }) => {
       observedPaths.push(path.map(node => node.id))
       path.length = 0
+
       return true
     })
 
@@ -190,6 +193,7 @@ describe(filterTree, () => {
 
   it('should safely clone inherited special child arrays', () => {
     const prototype = Object.create(null) as Record<string, unknown>
+
     Object.defineProperty(prototype, '__proto__', {
       enumerable: true,
       value: [{ id: 'child' }],
@@ -253,6 +257,7 @@ describe(findTreePath, () => {
 
   it('should reject circular child references', () => {
     const node: TreeNode = { id: 'loop' }
+
     node.children = [node]
 
     expect(() => findTreePath([node], () => false)).toThrow(RangeError)
@@ -262,6 +267,7 @@ describe(findTreePath, () => {
     const tree: TreeNode[] = [{ id: 'root', children: [{ id: 'target' }] }]
     const path = findTreePath(tree, ({ node, path: contextPath }) => {
       contextPath.length = 0
+
       return node.id === 'target'
     })
 
@@ -354,13 +360,15 @@ describe(flattenTree, () => {
     ]
 
     const result = flattenTree(tree, {
-      map: ({ node, parent, depth, index, path }) => ({
-        id: node.id,
-        parentId: parent?.id ?? null,
-        depth,
-        index,
-        pathIds: path.map(item => item.id),
-      }),
+      map({ node, parent, depth, index, path }) {
+        return {
+          id: node.id,
+          parentId: parent?.id ?? null,
+          depth,
+          index,
+          pathIds: path.map(item => item.id),
+        }
+      },
     })
 
     expect(result).toStrictEqual([
@@ -417,9 +425,11 @@ describe(flattenTree, () => {
     const tree: TreeNode[] = [{ id: 'root', children: [{ id: 'child' }] }]
 
     const result = flattenTree(tree, {
-      map: ({ path }) => {
+      map({ path }) {
         const ids = path.map(node => node.id)
+
         path.length = 0
+
         return ids
       },
     })
@@ -429,6 +439,7 @@ describe(flattenTree, () => {
 
   it('should reject circular child references', () => {
     const node: TreeNode = { id: 'loop' }
+
     node.children = [node]
 
     expect(() => flattenTree([node])).toThrow(TypeError)

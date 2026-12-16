@@ -1,15 +1,33 @@
 import { traverseTree } from './traverseTree'
 import type { TreeTraversalContext, TreeTraversalOptions } from './types'
 
+/**
+ * Continue by default, skip descendants, or stop traversal.
+ */
 export type WalkTreeControl = 'continue' | 'skip' | 'stop' | undefined
 
+/**
+ * Visits one node in preorder and optionally controls subsequent traversal.
+ */
 export type WalkTreeVisitor<Node> = (
   context: TreeTraversalContext<Node>,
 ) => WalkTreeControl
 
+/**
+ * Visit count and termination details returned by {@link walkTree}.
+ */
 export interface WalkTreeResult<Node> {
+  /**
+   * Whether the visitor explicitly stopped traversal.
+   */
   isStopped: boolean
+  /**
+   * Node that triggered `stop`, or `undefined` after normal completion.
+   */
   stoppedNode: Node | undefined
+  /**
+   * Number of visitor calls, including the call that stopped traversal.
+   */
   visitedCount: number
 }
 

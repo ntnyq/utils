@@ -13,7 +13,6 @@
  *
  */
 export function unique<T>(array: readonly T[]): T[] {
-  // oxlint-disable-next-line unicorn/prefer-spread
   return Array.from(new Set(array))
 }
 
@@ -43,10 +42,13 @@ export function uniqueBy<T, Key>(
 
   return array.filter((item, index) => {
     const key = selector(item, index, array)
+
     if (seen.has(key)) {
       return false
     }
+
     seen.add(key)
+
     return true
   })
 }
@@ -74,9 +76,11 @@ export function uniqueWith<T>(
 ): T[] {
   return array.reduce<T[]>((acc, cur) => {
     const idx = acc.findIndex(item => equals(item, cur))
+
     if (idx === -1) {
       acc.push(cur)
     }
+
     return acc
   }, [])
 }

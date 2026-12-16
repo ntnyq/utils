@@ -5,12 +5,14 @@ describe(interopDefault, () => {
   it('should return default export when present', async () => {
     const mod = Promise.resolve({ default: { x: 1 } })
     const result = await interopDefault(mod)
+
     expect(result).toStrictEqual({ x: 1 })
   })
 
   it('should return module itself when no default', async () => {
     const mod = Promise.resolve({ x: 2 })
     const result = await interopDefault(mod)
+
     expect(result).toStrictEqual({ x: 2 })
   })
 

@@ -211,9 +211,9 @@ export function isWeakSet<Value extends WeakKey = WeakKey>(
 }
 
 /**
- * Checks whether a value is an object or function-like object.
+ * Checks whether a value is a non-null object or a function.
  * @param value - The value to test.
- * @returns True if the value is a non-null object.
+ * @returns True for non-null objects and functions.
  *
  * @example
  *
@@ -229,9 +229,10 @@ export function isObject(value: unknown): value is object {
 }
 
 /**
- * Checks whether a value is an empty plain object.
+ * Checks whether a value is an object without enumerable own string keys.
  * @param value - The value to test.
- * @returns True if the value is an object with no own keys.
+ * @returns True for objects and functions with no keys from `Object.keys`,
+ * excluding maps and sets.
  *
  * @example
  *
@@ -252,9 +253,10 @@ export function isEmptyObject(value: unknown): value is {} {
 }
 
 /**
- * Checks whether a value is an object with at least one own enumerable key.
+ * Checks whether a value is an object with enumerable own string keys.
  * @param value - The value to test.
- * @returns True if the value is an object with one or more own enumerable keys.
+ * @returns True for objects and functions with at least one key from
+ * `Object.keys`, excluding maps and sets.
  *
  * @example
  *
@@ -277,7 +279,7 @@ export function isNonEmptyObject(value: unknown): value is object {
 /**
  * Checks whether a value is a record-like object.
  * @param value - The value to test.
- * @returns True if the value is a non-array object.
+ * @returns True for functions and non-null objects other than arrays.
  *
  * @example
  *
@@ -362,7 +364,10 @@ export function isError(value: unknown): value is Error {
  * ```
  */
 export function isIterable<T = unknown>(value: unknown): value is Iterable<T> {
-  return isFunction((value as Iterable<T>)?.[Symbol.iterator])
+  return (
+    typeof value === 'string' ||
+    (isObject(value) && isFunction(Reflect.get(value, Symbol.iterator)))
+  )
 }
 
 /**

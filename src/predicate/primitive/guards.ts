@@ -4,7 +4,14 @@
  * @copyright {@link https://github.com/sindresorhus/is}
  */
 
+/**
+ * A string containing only whitespace, including the empty string.
+ */
 export type Whitespace = string & { readonly __brand: 'Whitespace' }
+
+/**
+ * String narrowed by {@link isNonEmptyString} to have at least one code unit.
+ */
 export type NonEmptyString = string & { 0: '' }
 
 /**
@@ -22,6 +29,7 @@ export type NonEmptyString = string & { 0: '' }
  * ```
  */
 export function getObjectTag(value: unknown): string {
+  // Strip the eight-character `[object ` prefix and the closing bracket.
   return Object.prototype.toString.call(value).slice(8, -1)
 }
 
@@ -375,7 +383,6 @@ export function isPrimitive(
  * console.log(result) // => true
  * ```
  */
-// oxlint-disable-next-line unicorn/prefer-native-coercion-functions
 export function isTruthy<T>(
   value: T | undefined,
 ): value is Exclude<T, false | 0 | 0n | '' | null | undefined> {

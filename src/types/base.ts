@@ -1,22 +1,41 @@
+/**
+ * A function with a configurable return type and a shared argument type.
+ */
+// oxlint-disable-next-line typescript/no-explicit-any -- The default must accept arbitrary call signatures and preserve the public return type.
 export type AnyFn<R = any, T = any> = (...args: T[]) => R
 
+/**
+ * A single value or a mutable array of values.
+ */
 export type Arrayable<T> = T | T[]
 
+/**
+ * A value that may be available immediately or through a promise.
+ */
 export type Awaitable<T> = Promise<T> | T
 
+/**
+ * A value or a function that produces it.
+ */
 export type Callable<T> = AnyFn<T> | T
 
+/**
+ * A value that may be undefined.
+ */
 export type MayBe<T> = T | undefined
 
+/**
+ * A value that may be null.
+ */
 export type Nullable<T> = T | null
 
 /**
- * Prettify object type
+ * Expands mapped and intersected properties for display in editor tooltips.
  */
 export type Prettify<T> = { [K in keyof T]: T[K] } & {}
 
 /**
- * Represents all primitive types in TypeScript
+ * Primitive values and functions treated as indivisible by utility types.
  */
 export type Primitive =
   | bigint

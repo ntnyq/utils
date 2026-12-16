@@ -1,6 +1,9 @@
 import type { TreeTraversalContext, TreeTraversalOptions } from './types'
 import { walkTree } from './walkTree'
 
+/**
+ * Tests a node using its position and path in the tree.
+ */
 export type TreePredicate<Node> = (
   context: TreeTraversalContext<Node>,
 ) => boolean
@@ -39,7 +42,9 @@ export function findTreeNode<
       if (!predicate(context)) {
         return 'continue'
       }
+
       matchedNode = context.node
+
       return 'stop'
     },
     options,

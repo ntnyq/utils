@@ -23,6 +23,7 @@ export async function raceWithSignal<Value>(
 ): Promise<Awaited<Value>> {
   const aborted = createDeferred<never>()
   const handleAbort = () => aborted.reject(signal.reason)
+
   if (signal.aborted) {
     handleAbort()
   } else {

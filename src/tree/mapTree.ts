@@ -1,17 +1,29 @@
 import { foldTree } from './traverseTree'
 import type { TreeTraversalContext, TreeTraversalOptions } from './types'
 
+/**
+ * Traversal context with the results of mapping the current node's children.
+ */
 export interface MapTreeContext<
   Node,
   Mapped,
 > extends TreeTraversalContext<Node> {
+  /**
+   * Mapped children in source order, or an empty array for a leaf.
+   */
   children: Mapped[]
 }
 
+/**
+ * Transforms one node after its children have been mapped.
+ */
 export type TreeMapper<Node, Mapped> = (
   context: MapTreeContext<Node, Mapped>,
 ) => Mapped
 
+/**
+ * Adds mapped children while preserving lazy access to the traversal path.
+ */
 function createMapTreeContext<Node, Mapped>(
   context: TreeTraversalContext<Node>,
   children: Mapped[],
@@ -72,8 +84,9 @@ export function mapTree<
   return foldTree(
     roots,
     {
-      leave: (context, children) =>
-        mapper(createMapTreeContext(context, children)),
+      leave(context, children) {
+        return mapper(createMapTreeContext(context, children))
+      },
     },
     undefined,
     options,

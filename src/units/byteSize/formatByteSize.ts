@@ -1,6 +1,9 @@
 import type { ToFixedOptions } from '../../number/toFixed'
 import { STORAGE_UNITS } from './convert'
 
+/**
+ * Controls the precision and unit labels of a formatted byte count.
+ */
 export interface FormatByteSizeOptions extends ToFixedOptions {
   /**
    * Text between the value and the unit label.
@@ -16,6 +19,9 @@ export interface FormatByteSizeOptions extends ToFixedOptions {
   unitStyle?: 'short' | 'iec'
 }
 
+/**
+ * Short unit labels indexed by the number of divisions by 1024.
+ */
 const BYTE_SIZE_LABELS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'] as const
 
 /**
@@ -27,6 +33,7 @@ const BYTE_SIZE_LABELS = ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB'] as const
  * @throws {RangeError} For invalid byte counts or precision outside 0–100.
  *
  * @example
+ *
  * ```typescript
  * import { formatByteSize } from '@ntnyq/utils'
  *
@@ -49,23 +56,26 @@ export function formatByteSize(
   if (!Number.isFinite(bytes) || bytes < 0) {
     throw new RangeError('Byte size must be a non-negative finite number')
   }
+
   if (!Number.isInteger(digits) || digits < 0 || digits > 100) {
     throw new RangeError('digits must be an integer between 0 and 100')
   }
 
   let value = Math.abs(bytes)
   let unitIndex = 0
+
   while (value >= STORAGE_UNITS.KB && unitIndex < BYTE_SIZE_LABELS.length - 1) {
     value /= STORAGE_UNITS.KB
     unitIndex++
   }
 
-  const unit = BYTE_SIZE_LABELS[unitIndex]!
+  const unit = BYTE_SIZE_LABELS[unitIndex] ?? BYTE_SIZE_LABELS[0]
   const label = unitStyle === 'iec' && unitIndex > 0 ? `${unit[0]}iB` : unit
   const formatted = value.toLocaleString('en-US', {
     useGrouping: false,
     minimumFractionDigits: omitTrailingZeros ? 0 : digits,
     maximumFractionDigits: digits,
   })
+
   return `${formatted}${separator}${label}`
 }

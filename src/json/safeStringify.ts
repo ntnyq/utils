@@ -1,9 +1,16 @@
+/**
+ * Transforms each value before built-in serialization, with the containing
+ * object as `this`.
+ */
 export type SafeStringifyReplacer = (
   this: unknown,
   key: string,
   value: unknown,
 ) => unknown
 
+/**
+ * Conversion, indentation, and fallback options for {@link safeStringify}.
+ */
 export interface SafeStringifyOptions {
   /**
    * Serializes BigInt values.
@@ -20,7 +27,9 @@ export interface SafeStringifyOptions {
   circularValue?: string | null
 
   /**
-   * Serializes Error values.
+   * Converts errors to serializable values. The default includes enumerable
+   * fields, cause, message, name, and stack.
+   * @default serializeError
    */
   errorSerializer?: (error: Error) => unknown
 
@@ -42,10 +51,18 @@ export interface SafeStringifyOptions {
   space?: number | string
 }
 
+/**
+ * Text returned by default when JSON serialization fails or yields no string.
+ */
 const DEFAULT_FALLBACK = '[Unserializable]'
 
+/**
+ * Copies custom enumerable properties and standard error details into a plain
+ * object.
+ */
 function serializeError(error: Error): Record<string, unknown> {
   return {
+    // oxlint-disable-next-line typescript/no-misused-spread -- Preserve enumerable custom error fields in the plain JSON object.
     ...error,
     cause: error.cause,
     message: error.message,
@@ -54,6 +71,9 @@ function serializeError(error: Error): Record<string, unknown> {
   }
 }
 
+/**
+ * Returns the fallback text or passes the error to the fallback callback.
+ */
 function resolveFallback(
   fallback: NonNullable<SafeStringifyOptions['fallback']>,
   error?: unknown,
@@ -115,6 +135,7 @@ export function safeStringify(
         normalizedValue = serializedErrors.get(normalizedValue)
       } else {
         const serializedError = errorSerializer(normalizedValue)
+
         serializedErrors.set(normalizedValue, serializedError)
         normalizedValue = serializedError
       }
@@ -124,6 +145,7 @@ export function safeStringify(
       return normalizedValue
     }
 
+    // Keep only the current path so siblings can share objects without forming a cycle.
     while (ancestors.length > 0 && ancestors.at(-1) !== this) {
       ancestors.pop()
     }
@@ -133,12 +155,16 @@ export function safeStringify(
     }
 
     ancestors.push(normalizedValue)
+
     return normalizedValue
   }
 
   try {
     const serialized = JSON.stringify(value, stringifyReplacer, space)
-    return serialized ?? resolveFallback(fallback)
+
+    return typeof serialized === 'string'
+      ? serialized
+      : resolveFallback(fallback)
   } catch (error) {
     return resolveFallback(fallback, error)
   }

@@ -17,15 +17,18 @@ async function bundleConsumer(
           if (id === 'virtual:consumer' || id === 'virtual:library') {
             return id
           }
+
           return undefined
         },
         load(id) {
           if (id === 'virtual:consumer') {
             return `export { ${importName} } from ${JSON.stringify(moduleId)}`
           }
+
           if (id === 'virtual:library') {
             return libraryCode
           }
+
           return undefined
         },
       },
@@ -35,9 +38,11 @@ async function bundleConsumer(
   try {
     const { output } = await bundle.generate({ format: 'esm', minify: true })
     const chunk = output.find(entry => entry.type === 'chunk')
+
     if (!chunk) {
       throw new Error('Expected a consumer bundle')
     }
+
     return chunk.code
   } finally {
     await bundle.close()
@@ -60,9 +65,11 @@ describe('package tree shaking', () => {
       const chunk = handle.bundles
         .flatMap(bundle => bundle.chunks)
         .find(entry => entry.type === 'chunk')
+
       if (!chunk) {
         throw new Error('Expected a library bundle')
       }
+
       libraryCode = chunk.code
     } finally {
       await Promise.all(

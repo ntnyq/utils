@@ -1,10 +1,10 @@
 /**
- * Type guard for any key, `k`
- * marks `k` as a key of `T` if `k` is a key of `T`
+ * Narrows a property key using the `in` operator.
  *
- * @param obj - object to query for key
- * @param k - key to check for
- * @returns true if `k` is a key of `T`
+ * @param obj - Object to search, including its prototype chain.
+ * @param k - Property key to check.
+ * @returns True for either an own or inherited property.
+ *
  * @example
  *
  * ```typescript
@@ -17,7 +17,6 @@
  *   console.log(object[key]) // => 1
  * }
  * ```
- *
  */
 export function isKeyOf<T extends object>(
   obj: T,

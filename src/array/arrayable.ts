@@ -2,9 +2,10 @@ import type { Nullable } from '../types'
 import { toArray } from './toArray'
 
 /**
- * Normalize a scalar or readonly array and flatten one level into a new array.
- * @param array - given array
- * @returns Array<T>
+ * Wraps a scalar or flattens an array by one level.
+ * @param array - Scalar, array, or nullish input.
+ * @returns A new array, empty for nullish input.
+ *
  * @example
  *
  * ```typescript
@@ -13,7 +14,6 @@ import { toArray } from './toArray'
  * const result = flattenArrayable([1, [2, 3], 4])
  * console.log(result) // => [1, 2, 3, 4]
  * ```
- *
  */
 export function flattenArrayable<T>(
   array?: Nullable<T | readonly (T | readonly T[])[]>,
@@ -22,9 +22,10 @@ export function flattenArrayable<T>(
 }
 
 /**
- * Merge scalars and readonly arrays into a new array, skipping nullish arguments.
- * @param args - rest arguments
- * @returns Array<T>
+ * Combines scalars and arrays, skipping nullish arguments.
+ * @param args - Values and arrays in the desired output order.
+ * @returns A new array containing the scalars and array elements.
+ *
  * @example
  *
  * ```typescript
@@ -33,7 +34,6 @@ export function flattenArrayable<T>(
  * const result = mergeArrayable(1, [2, 3], null, 4)
  * console.log(result) // => [1, 2, 3, 4]
  * ```
- *
  */
 export function mergeArrayable<T>(
   ...args: (Nullable<T | readonly T[]> | undefined)[]

@@ -1,45 +1,73 @@
+/**
+ * Built-in issue codes for size, filename extension, and MIME type checks.
+ */
 export type FileValidationCode =
   | 'file-too-large'
   | 'file-too-small'
   | 'invalid-extension'
   | 'invalid-mime-type'
 
+/**
+ * One failed validation rule and the values relevant to the failure.
+ */
 export interface FileValidationIssue<Code extends string = FileValidationCode> {
+  /**
+   * Identifies the failed built-in or custom rule.
+   */
   code: Code
+  /**
+   * Observed value, such as the file size in bytes or the full filename.
+   */
   actual?: unknown
+  /**
+   * Constraint that was violated, such as a byte limit or allowed extensions.
+   */
   expected?: unknown
 }
 
+/**
+ * Checks a file synchronously. Return an issue on failure or a nullish value
+ * on success.
+ */
 export type FileValidationRule<FileType extends File, Code extends string> = (
   file: FileType,
 ) => FileValidationIssue<Code> | null | undefined
 
+/**
+ * Size and type constraints followed by optional custom rules.
+ * @template CustomCode - Additional issue codes returned by custom rules.
+ */
 export interface ValidateFileOptions<
   FileType extends File = File,
   CustomCode extends string = never,
 > {
   /**
-   * Allowed filename extensions. Values may include or omit the leading dot.
+   * Allowed filename extensions with or without a leading dot. An empty
+   * list accepts any filename.
+   * @default []
    */
   allowedExtensions?: readonly string[]
 
   /**
-   * Allowed MIME types. Wildcard groups such as `image/*` are supported.
+   * Allowed MIME types, including groups such as `image/*`. An empty list
+   * accepts any type.
+   * @default []
    */
   allowedMimeTypes?: readonly string[]
 
   /**
-   * Maximum file size in bytes.
+   * Inclusive maximum file size in bytes.
    */
   maxSize?: number
 
   /**
-   * Minimum file size in bytes.
+   * Inclusive minimum file size in bytes.
    */
   minSize?: number
 
   /**
-   * Additional project-specific validation rules.
+   * Additional rules run in order after the built-in checks.
+   * @default []
    */
   rules?: readonly FileValidationRule<FileType, CustomCode>[]
 
@@ -51,15 +79,31 @@ export interface ValidateFileOptions<
   stopAtFirstIssue?: boolean
 }
 
+/**
+ * Original file and issues reported during validation.
+ */
 export interface ValidateFileResult<
   FileType extends File = File,
   Code extends string = FileValidationCode,
 > {
+  /**
+   * Original file passed to the validator.
+   */
   file: FileType
+  /**
+   * True when no issues were reported.
+   */
   isValid: boolean
+  /**
+   * Failures in validation order, limited to one when `stopAtFirstIssue` is
+   * enabled.
+   */
   issues: FileValidationIssue<Code>[]
 }
 
+/**
+ * Requires each supplied byte limit to be a non-negative integer.
+ */
 function assertValidSizeConstraint(
   size: number | undefined,
   optionName: string,
@@ -72,16 +116,26 @@ function assertValidSizeConstraint(
   }
 }
 
+/**
+ * Trims and lowercases an extension, rejects empty input, and adds a leading
+ * dot if needed.
+ */
 function normalizeExtension(extension: string): string {
   const normalizedExtension = extension.trim().toLowerCase()
+
   if (!normalizedExtension) {
     throw new TypeError('Allowed file extensions must not be empty')
   }
+
   return normalizedExtension.startsWith('.')
     ? normalizedExtension
     : `.${normalizedExtension}`
 }
 
+/**
+ * Matches MIME types case-insensitively, including group wildcards and the
+ * universal wildcard.
+ */
 function matchesMimeType(mimeType: string, allowedMimeType: string): boolean {
   const normalizedMimeType = mimeType.toLowerCase()
   const normalizedAllowedMimeType = allowedMimeType.trim().toLowerCase()
@@ -97,6 +151,9 @@ function matchesMimeType(mimeType: string, allowedMimeType: string): boolean {
   return normalizedMimeType === normalizedAllowedMimeType
 }
 
+/**
+ * Reports the file size in bytes when it falls below the inclusive minimum.
+ */
 function getMinimumSizeIssue(
   file: File,
   minSize: number | undefined,
@@ -104,6 +161,7 @@ function getMinimumSizeIssue(
   if (minSize === undefined || file.size >= minSize) {
     return undefined
   }
+
   return {
     code: 'file-too-small',
     actual: file.size,
@@ -111,6 +169,9 @@ function getMinimumSizeIssue(
   }
 }
 
+/**
+ * Reports the file size in bytes when it exceeds the inclusive maximum.
+ */
 function getMaximumSizeIssue(
   file: File,
   maxSize: number | undefined,
@@ -118,6 +179,7 @@ function getMaximumSizeIssue(
   if (maxSize === undefined || file.size <= maxSize) {
     return undefined
   }
+
   return {
     code: 'file-too-large',
     actual: file.size,
@@ -125,6 +187,9 @@ function getMaximumSizeIssue(
   }
 }
 
+/**
+ * Reports a MIME mismatch only when at least one allowed type is configured.
+ */
 function getMimeTypeIssue(
   file: File,
   allowedMimeTypes: readonly string[],
@@ -138,6 +203,7 @@ function getMimeTypeIssue(
   if (isAllowed) {
     return undefined
   }
+
   return {
     code: 'invalid-mime-type',
     actual: file.type,
@@ -145,6 +211,10 @@ function getMimeTypeIssue(
   }
 }
 
+/**
+ * Checks case-insensitive filename suffixes, including compound extensions,
+ * and reports the normalized alternatives on failure.
+ */
 function getExtensionIssue(
   file: File,
   allowedExtensions: readonly string[],
@@ -162,6 +232,7 @@ function getExtensionIssue(
   if (isAllowed) {
     return undefined
   }
+
   return {
     code: 'invalid-extension',
     actual: file.name,
@@ -174,7 +245,10 @@ function getExtensionIssue(
  *
  * @param file - File to validate.
  * @param options - Validation constraints.
- * @returns A structured validation result.
+ * @returns The original file, validity flag, and issues in validation order.
+ * @throws {RangeError} If a size limit is negative, fractional, non-finite,
+ * or the minimum exceeds the maximum.
+ * @throws {TypeError} If extension validation encounters an empty extension.
  *
  * @example
  *
@@ -208,6 +282,7 @@ export function validateFile<
 
   assertValidSizeConstraint(minSize, 'minSize')
   assertValidSizeConstraint(maxSize, 'maxSize')
+
   if (minSize !== undefined && maxSize !== undefined && minSize > maxSize) {
     throw new RangeError('minSize must not be greater than maxSize')
   }
@@ -222,20 +297,32 @@ export function validateFile<
 
   for (const resolveIssue of builtInIssueResolvers) {
     const issue = resolveIssue()
+
     if (issue) {
       issues.push(issue)
+
       if (stopAtFirstIssue) {
-        return { file, isValid: false, issues }
+        return {
+          file,
+          isValid: false,
+          issues,
+        }
       }
     }
   }
 
   for (const rule of rules) {
     const issue = rule(file)
+
     if (issue) {
       issues.push(issue)
+
       if (stopAtFirstIssue) {
-        return { file, isValid: false, issues }
+        return {
+          file,
+          isValid: false,
+          issues,
+        }
       }
     }
   }

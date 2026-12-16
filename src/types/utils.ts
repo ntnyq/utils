@@ -1,5 +1,6 @@
 /**
- * A literal type that supports custom further strings but preserves autocompletion in IDEs.
+ * Keeps editor suggestions for known literals while accepting other values
+ * of the base type.
  *
  * @see {@link https://github.com/microsoft/TypeScript/issues/29729#issuecomment-471566609}
  */
@@ -8,7 +9,7 @@ export type LiteralUnion<Union extends Base, Base = string> =
   | (Base & { zz_IGNORE_ME?: never })
 
 /**
- * Non empty object `{}`
+ * Excludes types assignable to `Record<string, never>`.
  */
 export type NonEmptyObject<T> = T extends Record<string, never> ? never : T
 
@@ -18,7 +19,7 @@ export type NonEmptyObject<T> = T extends Record<string, never> ? never : T
 export type ValueOf<T> = T[keyof T]
 
 /**
- * A type that represents the elements of an array type.
+ * Extracts the element type of mutable or readonly arrays, ignoring nullish inputs.
  */
 export type ElementOf<T extends readonly unknown[] | null | undefined> =
   T extends readonly (infer U)[] ? U : never

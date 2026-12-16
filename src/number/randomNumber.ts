@@ -19,27 +19,23 @@
  * ```
  */
 export function randomNumber(min: number = 1, max?: number): number {
-  if (max === undefined) {
-    max = min
-    min = 0
-  }
+  const [start, end] = max === undefined ? [0, min] : [min, max]
 
-  if (!Number.isFinite(min) || !Number.isFinite(max)) {
+  if (!Number.isFinite(start) || !Number.isFinite(end)) {
     throw new RangeError('Random number bounds must be finite')
   }
 
-  if (min > max) {
-    ;[min, max] = [max, min]
+  const [minimum, maximum] = start > end ? [end, start] : [start, end]
+
+  if (minimum === maximum) {
+    return minimum
   }
 
-  if (min === max) {
-    return min
-  }
+  const size = maximum - minimum
 
-  const size = max - min
   if (!Number.isFinite(size)) {
     throw new RangeError('Random number range size must be finite')
   }
 
-  return Math.random() * size + min
+  return Math.random() * size + minimum
 }

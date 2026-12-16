@@ -1,3 +1,6 @@
+/**
+ * Controls decimal precision and trailing zeros in the formatted string.
+ */
 export interface ToFixedOptions {
   /**
    * The number of digits to appear after the decimal point.
@@ -38,6 +41,7 @@ export function toFixed(num: number, options: ToFixedOptions = {}): string {
     ? Math.round(scaled) / multiplier
     : num
   const fixed = rounded.toFixed(digits)
+
   return omitTrailingZeros
     ? fixed.replace(/(?<fraction>\.\d*?[1-9])0+$|\.0+$/u, '$<fraction>')
     : fixed

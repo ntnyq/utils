@@ -31,6 +31,7 @@ export function removeFileExtension(filename: string): string {
   }
 
   const nextBasename = basename.replace(/\.[^/.]*$/u, '')
+
   return filename.slice(0, basenameIndex) + nextBasename
 }
 
@@ -49,7 +50,7 @@ export function removeFileExtension(filename: string): string {
  *
  */
 export function getFileExtension(filePath?: string): string | undefined {
-  if (!filePath) {
+  if (filePath == null || filePath === '') {
     return undefined
   }
 
@@ -81,5 +82,6 @@ export function getFileExtension(filePath?: string): string | undefined {
   }
 
   const match = basename.match(/\.(?<extension>[^.]+)$/u)
+
   return match?.groups?.['extension']
 }

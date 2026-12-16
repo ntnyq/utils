@@ -1,9 +1,13 @@
-// oxlint-disable eslint/id-length
-
-type AnyFunction = (...args: any[]) => any
+/**
+ * Internal callable signature shared by the composition overloads.
+ */
+type AnyFunction = (...args: unknown[]) => unknown
 
 /**
  * Composes functions from right to left.
+ * The rightmost function receives all arguments. Each remaining function
+ * receives the preceding result.
+ * @returns The composed function, or the identity function with no inputs.
  *
  * @example
  *
@@ -44,23 +48,31 @@ export function compose<A extends unknown[], B, C, D, E, R>(
   fn1: (...args: A) => B,
 ): (...args: A) => R
 export function compose(...fns: AnyFunction[]): AnyFunction {
-  if (fns.length === 0) {
+  return chain(fns.reverse())
+}
+
+/**
+ * Passes all arguments to the first function and each result to the next. An
+ * empty chain returns the identity function.
+ */
+function chain([first, ...rest]: AnyFunction[]): AnyFunction {
+  if (first === undefined) {
     return (value: unknown) => value
   }
 
-  if (fns.length === 1) {
-    return fns[0]!
+  if (rest.length === 0) {
+    return first
   }
 
-  return (...args: unknown[]) => {
-    const [lastFn, ...restFns] = [...fns].reverse()
-    const initial = lastFn!(...args)
-    return restFns.reduce((acc, fn) => fn(acc), initial)
-  }
+  return (...args: unknown[]) =>
+    rest.reduce((acc, fn) => fn(acc), first(...args))
 }
 
 /**
  * Pipes functions from left to right.
+ * The leftmost function receives all arguments. Each remaining function
+ * receives the preceding result.
+ * @returns The composed function, or the identity function with no inputs.
  *
  * @example
  *
@@ -101,17 +113,5 @@ export function pipe<A extends unknown[], B, C, D, E, R>(
   fn5: (arg: E) => R,
 ): (...args: A) => R
 export function pipe(...fns: AnyFunction[]): AnyFunction {
-  if (fns.length === 0) {
-    return (value: unknown) => value
-  }
-
-  if (fns.length === 1) {
-    return fns[0]!
-  }
-
-  return (...args: unknown[]) => {
-    const [firstFn, ...restFns] = fns
-    const initial = firstFn!(...args)
-    return restFns.reduce((acc, fn) => fn(acc), initial)
-  }
+  return chain(fns)
 }

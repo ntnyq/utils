@@ -1,6 +1,10 @@
 import type { Awaitable } from '../types'
 import { raceWithSignal } from './raceWithSignal'
 
+/**
+ * Attempt details shared by the operation, retry predicate, and backoff
+ * callback.
+ */
 export interface RetryContext {
   /**
    * Current attempt number, starting at 1.
@@ -18,19 +22,32 @@ export interface RetryContext {
   signal: AbortSignal | undefined
 }
 
+/**
+ * Computes the delay in milliseconds after a failed attempt. The result must
+ * be finite and non-negative.
+ */
 export type RetryBackoff = (error: unknown, context: RetryContext) => number
 
+/**
+ * Performs one attempt and returns its result directly or through a promise.
+ */
 export type RetryOperation<Value> = (context: RetryContext) => Awaitable<Value>
 
+/**
+ * Decides whether to retry a failure while attempts remain.
+ */
 export type RetryPredicate = (
   error: unknown,
   context: RetryContext,
 ) => Awaitable<boolean>
 
+/**
+ * Controls which failures to retry, how often to retry, and when to stop.
+ */
 export interface RetryOptions {
   /**
-   * Delay between attempts. A callback can implement linear, exponential, or
-   * error-specific backoff.
+   * Delay in milliseconds between attempts. A callback can vary the delay
+   * based on the error and attempt number.
    *
    * @default 0
    */
@@ -51,23 +68,33 @@ export interface RetryOptions {
   shouldRetry?: RetryPredicate
 
   /**
-   * Stops the active attempt, retry predicate, or backoff delay promptly.
+   * Stops waiting for the operation, retry decision, or backoff delay.
+   * Active operations can observe this signal to cancel their own work.
    */
   signal?: AbortSignal
 }
 
+/**
+ * Rejects negative or non-finite backoff delays in milliseconds.
+ */
 function assertValidDelay(delay: number): void {
   if (!Number.isFinite(delay) || delay < 0) {
     throw new RangeError('Retry backoff must be a non-negative finite number')
   }
 }
 
+/**
+ * Requires a positive integer count that includes the first attempt.
+ */
 function assertValidMaxAttempts(maxAttempts: number): void {
   if (!Number.isInteger(maxAttempts) || maxAttempts <= 0) {
     throw new RangeError('Retry maxAttempts must be a positive integer')
   }
 }
 
+/**
+ * Skips work if already aborted and stops waiting when the signal aborts.
+ */
 async function runWithAbort<Value>(
   operation: () => Awaitable<Value>,
   signal: AbortSignal | undefined,
@@ -79,15 +106,19 @@ async function runWithAbort<Value>(
   }
 
   return raceWithSignal(
-    // oxlint-disable-next-line promise/prefer-await-to-then -- Register the abort listener before invoking the operation.
     Promise.resolve().then(() => {
       signal.throwIfAborted()
+
       return operation()
     }),
     signal,
   )
 }
 
+/**
+ * Waits for the requested milliseconds, clearing the timer on cancellation. A
+ * zero delay skips the timer.
+ */
 async function waitForBackoff(
   delay: number,
   signal: AbortSignal | undefined,
@@ -98,7 +129,6 @@ async function waitForBackoff(
     return
   }
 
-  // oxlint-disable-next-line promise/avoid-new
   await new Promise<void>((resolve, reject) => {
     const timeout = {
       id: undefined as ReturnType<typeof setTimeout> | undefined,
@@ -108,16 +138,20 @@ async function waitForBackoff(
       if (timeout.id !== undefined) {
         clearTimeout(timeout.id)
       }
+
       signal?.removeEventListener('abort', handleAbort)
+      // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- Preserve the caller's exact abort reason.
       reject(signal?.reason)
     }
+
     timeout.id = setTimeout(() => {
       signal?.removeEventListener('abort', handleAbort)
       resolve()
     }, delay)
 
     signal?.addEventListener('abort', handleAbort, { once: true })
-    if (signal?.aborted) {
+
+    if (signal?.aborted === true) {
       handleAbort()
     }
   })
@@ -132,7 +166,8 @@ async function waitForBackoff(
  *
  * @param operation - Operation to execute.
  * @param options - Attempt, backoff, filtering, and cancellation options.
- * @returns The first successful operation result.
+ * @returns The first successful result. Rejects with the last operation error
+ * when attempts run out or the retry predicate returns false.
  *
  * @example
  *
@@ -147,6 +182,7 @@ async function waitForBackoff(
  *     shouldRetry: error => error instanceof TypeError,
  *   },
  * )
+ * console.log(result.status) // HTTP status of the first fulfilled request.
  * ```
  */
 export async function retry<Value>(
@@ -161,9 +197,11 @@ export async function retry<Value>(
   } = options
 
   assertValidMaxAttempts(maxAttempts)
+
   if (typeof backoff === 'number') {
     assertValidDelay(backoff)
   }
+
   signal?.throwIfAborted()
 
   for (let attempt = 1; ; attempt++) {
@@ -178,7 +216,7 @@ export async function retry<Value>(
       // oxlint-disable-next-line no-await-in-loop
       return await runWithAbort(() => operation(context), signal)
     } catch (error) {
-      if (signal?.aborted) {
+      if (signal?.aborted === true) {
         throw signal.reason
       }
 
@@ -192,12 +230,14 @@ export async function retry<Value>(
         () => shouldRetry(error, context),
         signal,
       )
+
       if (!canRetry) {
         throw error
       }
 
       const delay =
         typeof backoff === 'function' ? backoff(error, context) : backoff
+
       assertValidDelay(delay)
       // Backoff is part of the sequential retry lifecycle.
       // oxlint-disable-next-line no-await-in-loop

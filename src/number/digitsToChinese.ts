@@ -1,3 +1,6 @@
+/**
+ * Chinese numerals indexed by the corresponding decimal digit.
+ */
 const CHINESE_DIGITS = '零一二三四五六七八九'
 
 /**

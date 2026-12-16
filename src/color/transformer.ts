@@ -1,8 +1,18 @@
 import { Color } from './color'
 
+/**
+ * Upper bound of an 8-bit RGB channel.
+ */
 const MAX_COLOR_CHANNEL = 255
+
+/**
+ * Percentage corresponding to the full RGB channel range.
+ */
 const MAX_PERCENTAGE = 100
 
+/**
+ * Controls how {@link hexToRGBString} formats CSS color channels.
+ */
 export interface HexToRGBStringOptions {
   /**
    * Whether to omit the `rgb(...)` wrapper.
@@ -12,6 +22,9 @@ export interface HexToRGBStringOptions {
   omitWrapper?: boolean
 }
 
+/**
+ * RGB channel values without an alpha component.
+ */
 export interface RGBColor {
   /**
    * Red channel from 0 through 255.
@@ -29,10 +42,14 @@ export interface RGBColor {
   blue: number
 }
 
+/**
+ * Rejects non-finite percentages and clamps finite values to 0–100.
+ */
 function normalizePercentage(percentage: number): number {
   if (!Number.isFinite(percentage)) {
     throw new RangeError('Color percentage must be finite')
   }
+
   return Math.min(MAX_PERCENTAGE, Math.max(0, percentage))
 }
 
@@ -53,7 +70,12 @@ function normalizePercentage(percentage: number): number {
  */
 export function hexToRGB(hex: string): RGBColor {
   const { red, green, blue } = Color.fromHex(hex)
-  return { red, green, blue }
+
+  return {
+    red,
+    green,
+    blue,
+  }
 }
 
 /**
@@ -80,6 +102,7 @@ export function hexToRGBString(
   const { omitWrapper = false } = options
   const { red, green, blue } = hexToRGB(hex)
   const channels = `${red}, ${green}, ${blue}`
+
   return omitWrapper ? channels : `rgb(${channels})`
 }
 
@@ -177,6 +200,7 @@ export function darkenHexColor(
  */
 export function invertHexColor(hex: string, isUpperCase = true): string {
   const color = hexToRGB(hex)
+
   return rgbToHex(
     {
       red: MAX_COLOR_CHANNEL - color.red,

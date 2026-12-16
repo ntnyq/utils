@@ -7,18 +7,35 @@
  * Time unit conversion constants (in milliseconds)
  */
 export const TIME_UNITS = {
+  /**
+   * Base unit for duration conversions.
+   */
   MILLISECOND: 1,
+  /**
+   * Milliseconds in one second.
+   */
   SECOND: 1000,
-  // oxlint-disable-next-line no-magic-numbers
-  MINUTE: (60 * 1000) as 60_000,
-  // oxlint-disable-next-line no-magic-numbers
-  HOUR: (60 * 60 * 1000) as 3_600_000,
-  // oxlint-disable-next-line no-magic-numbers
-  DAY: (24 * 60 * 60 * 1000) as 86_400_000,
-  // oxlint-disable-next-line no-magic-numbers
-  WEEK: (7 * 24 * 60 * 60 * 1000) as 604_800_000,
+  /**
+   * Milliseconds in 60 seconds.
+   */
+  MINUTE: 60_000,
+  /**
+   * Milliseconds in 60 minutes.
+   */
+  HOUR: 3_600_000,
+  /**
+   * Milliseconds in a fixed 24-hour day.
+   */
+  DAY: 86_400_000,
+  /**
+   * Milliseconds in seven 24-hour days.
+   */
+  WEEK: 604_800_000,
 } as const
 
+/**
+ * Unit key for fixed-duration conversions.
+ */
 export type TimeUnit = keyof typeof TIME_UNITS
 
 /**
@@ -90,5 +107,6 @@ export function convertTimeUnit(
   toUnit: TimeUnit,
 ): number {
   const milliseconds = convertToMilliseconds(value, fromUnit)
+
   return convertFromMilliseconds(milliseconds, toUnit)
 }

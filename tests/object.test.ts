@@ -1,5 +1,3 @@
-// oxlint-disable unicorn/prefer-structured-clone
-
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import {
   cleanObject,
@@ -30,27 +28,32 @@ describe(pick, () => {
 
   it('should pick specified keys from object', () => {
     const obj = { a: 1, b: 2, c: 3, d: 4 }
+
     expect(pick(obj, ['a', 'c'])).toStrictEqual({ a: 1, c: 3 })
     expect(pick(obj, ['b', 'd'])).toStrictEqual({ b: 2, d: 4 })
   })
 
   it('should return empty object when picking empty array', () => {
     const obj = { a: 1, b: 2, c: 3, d: 4 }
+
     expect(pick(obj, [])).toStrictEqual({})
   })
 
   it('should ignore non-existent keys', () => {
     const obj = { a: 1, b: 2, c: 3, d: 4 }
+
     expect(pick(obj, ['a', 'e' as keyof typeof obj])).toStrictEqual({ a: 1 })
   })
 
   it('should pick from nested object', () => {
     const nested = { x: 1, y: { z: 2 }, w: 'test' }
+
     expect(pick(nested, ['x', 'y'])).toStrictEqual({ x: 1, y: { z: 2 } })
   })
 
   it('should handle picking all keys', () => {
     const obj = { a: 1, b: 2 }
+
     expect(pick(obj, ['a', 'b'])).toStrictEqual({ a: 1, b: 2 })
   })
 
@@ -101,6 +104,7 @@ describe(mapValues, () => {
       hidden: number
       visible: number
     }
+
     Object.defineProperties(source, {
       hidden: {
         enumerable: false,
@@ -140,6 +144,7 @@ describe(mapValues, () => {
 describe(omit, () => {
   it('should omit specified keys from a copy', () => {
     const obj = { a: 1, b: 2, c: 3, d: 4 }
+
     expect(omit(obj, ['a', 'c'])).toStrictEqual({ b: 2, d: 4 })
     expect(obj).toStrictEqual({ a: 1, b: 2, c: 3, d: 4 })
   })
@@ -147,17 +152,20 @@ describe(omit, () => {
   it('should return a new object when omitting no keys', () => {
     const obj = { a: 1, b: 2, c: 3 }
     const result = omit(obj)
+
     expect(result).toStrictEqual(obj)
     expect(result).not.toBe(obj)
   })
 
   it('should handle omitting non-existent keys', () => {
     const obj = { a: 1, b: 2 }
+
     expect(omit(obj, ['c' as keyof typeof obj])).toStrictEqual({ a: 1, b: 2 })
   })
 
   it('should omit undefined values when requested', () => {
     const obj = { a: 1, b: undefined, c: 3 }
+
     expect(omit(obj, [], { omitUndefined: true })).toStrictEqual({
       a: 1,
       c: 3,
@@ -166,21 +174,25 @@ describe(omit, () => {
 
   it('should handle omitting all keys', () => {
     const obj = { a: 1, b: 2 }
+
     expect(omit(obj, ['a', 'b'])).toStrictEqual({})
   })
 
   it('should preserve descriptors without invoking getters', () => {
     let getterCalls = 0
     const object = { a: 1 }
+
     Object.defineProperty(object, 'computed', {
       enumerable: true,
       get() {
         getterCalls++
+
         return 2
       },
     })
 
     const result = omit(object)
+
     expect(getterCalls).toBe(0)
     expect(Object.getOwnPropertyDescriptor(result, 'computed')?.get).toBe(
       Object.getOwnPropertyDescriptor(object, 'computed')?.get,
@@ -208,6 +220,7 @@ describe(omitInPlace, () => {
   it('should mutate and return the source object', () => {
     const obj = { a: 1, b: 2, c: 3 }
     const result = omitInPlace(obj, 'b')
+
     expect(result).toBe(obj)
     expect(obj).toStrictEqual({ a: 1, c: 3 })
   })
@@ -216,19 +229,22 @@ describe(omitInPlace, () => {
 describe(hasOwn, () => {
   it('should return true for own properties', () => {
     const obj = { a: 1, b: 2 }
+
     expect(hasOwn(obj, 'a')).toBeTruthy()
     expect(hasOwn(obj, 'b')).toBeTruthy()
   })
 
   it('should return false for non-existent properties', () => {
     const obj = { a: 1, b: 2 }
+
     expect(hasOwn(obj, 'c')).toBeFalsy()
   })
 
   it('should return false for inherited properties', () => {
-    const obj = Object.create({ inherited: 'value' })
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    obj.own = 'value'
+    const obj = { own: 'value' }
+
+    Object.setPrototypeOf(obj, { inherited: 'value' })
+
     expect(hasOwn(obj, 'own')).toBeTruthy()
     expect(hasOwn(obj, 'inherited')).toBeFalsy()
   })
@@ -244,11 +260,13 @@ describe(hasOwn, () => {
   it('should handle Symbol keys', () => {
     const sym = Symbol('test')
     const obj = { [sym]: 'value' }
+
     expect(hasOwn(obj, sym)).toBeTruthy()
   })
 
   it('should handle numeric keys', () => {
     const obj = { 0: 'a', 1: 'b' }
+
     expect(hasOwn(obj, 0)).toBeTruthy()
     expect(hasOwn(obj, 1)).toBeTruthy()
     expect(hasOwn(obj, 2)).toBeFalsy()
@@ -258,6 +276,7 @@ describe(hasOwn, () => {
 describe(isKeyOf, () => {
   it('should return true for keys in object', () => {
     const obj = { a: 1, b: 2, c: 3 }
+
     expect(isKeyOf(obj, 'a')).toBeTruthy()
     expect(isKeyOf(obj, 'b')).toBeTruthy()
     expect(isKeyOf(obj, 'c')).toBeTruthy()
@@ -266,6 +285,7 @@ describe(isKeyOf, () => {
   it('should work with type narrowing', () => {
     const obj = { a: 1, b: 2 }
     const key = 'a' as string
+
     if (isKeyOf(obj, key)) {
       expectTypeOf(key).toEqualTypeOf<keyof typeof obj>()
       // eslint-disable-next-line vitest/no-conditional-expect
@@ -274,9 +294,10 @@ describe(isKeyOf, () => {
   })
 
   it('should handle inherited properties', () => {
-    const obj = Object.create({ inherited: 'value' })
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
-    obj.own = 'value'
+    const obj = { own: 'value' }
+
+    Object.setPrototypeOf(obj, { inherited: 'value' })
+
     expect(isKeyOf(obj, 'own')).toBeTruthy()
     expect(isKeyOf(obj, 'inherited')).toBeTruthy()
   })
@@ -312,6 +333,7 @@ describe(isPlainObject, () => {
 
   it('should return false for class instances', () => {
     class MyClass {}
+
     expect(isPlainObject(new MyClass())).toBeFalsy()
   })
 
@@ -365,36 +387,43 @@ describe(cleanObject, () => {
 
   it('should clean undefined by default', () => {
     const obj = { a: 1, b: undefined, c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, c: 3 })
   })
 
   it('should clean null by default', () => {
     const obj = { a: 1, b: null, c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, c: 3 })
   })
 
   it('should clean NaN by default', () => {
     const obj = { a: 1, b: Number.NaN, c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, c: 3 })
   })
 
   it('should not clean zero by default', () => {
     const obj = { a: 1, b: 0, c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, b: 0, c: 3 })
   })
 
   it('should clean zero when cleanZero is true', () => {
     const obj = { a: 1, b: 0, c: 3 }
+
     expect(cleanObject(obj, { cleanZero: true })).toStrictEqual({ a: 1, c: 3 })
   })
 
   it('should not clean empty string by default', () => {
     const obj = { a: 1, b: '', c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, b: '', c: 3 })
   })
 
   it('should clean empty string when cleanEmptyString is true', () => {
     const obj = { a: 1, b: '', c: 3 }
+
     expect(cleanObject(obj, { cleanEmptyString: true })).toStrictEqual({
       a: 1,
       c: 3,
@@ -403,11 +432,13 @@ describe(cleanObject, () => {
 
   it('should not clean empty array by default', () => {
     const obj = { a: 1, b: [], c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, b: [], c: 3 })
   })
 
   it('should clean empty array when cleanEmptyArray is true', () => {
     const obj = { a: 1, b: [], c: 3 }
+
     expect(cleanObject(obj, { cleanEmptyArray: true })).toStrictEqual({
       a: 1,
       c: 3,
@@ -416,11 +447,13 @@ describe(cleanObject, () => {
 
   it('should not clean empty object by default', () => {
     const obj = { a: 1, b: {}, c: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, b: {}, c: 3 })
   })
 
   it('should clean empty object when cleanEmptyObject is true', () => {
     const obj = { a: 1, b: {}, c: 3 }
+
     expect(cleanObject(obj, { cleanEmptyObject: true })).toStrictEqual({
       a: 1,
       c: 3,
@@ -451,6 +484,7 @@ describe(cleanObject, () => {
 
   it('should not clean undefined when cleanUndefined is false', () => {
     const obj = { a: 1, b: undefined, c: 3 }
+
     expect(cleanObject(obj, { cleanUndefined: false })).toStrictEqual({
       a: 1,
       b: undefined,
@@ -460,6 +494,7 @@ describe(cleanObject, () => {
 
   it('should recursively clean nested objects by default', () => {
     const obj = { a: 1, b: { c: null, d: 2 }, e: 3 }
+
     expect(cleanObject(obj)).toStrictEqual({ a: 1, b: { d: 2 }, e: 3 })
   })
 
@@ -468,9 +503,11 @@ describe(cleanObject, () => {
       nested: { remove: null, value: 1 },
       remove: undefined,
     }
+
     obj['self'] = obj
 
     const result = cleanObject(obj)
+
     expect(result).not.toBe(obj)
     expect(result['self']).toBe(result)
     expect(result).toStrictEqual({
@@ -486,6 +523,7 @@ describe(cleanObject, () => {
 
   it('should not recursively clean when recursive is false', () => {
     const obj = { a: 1, b: { c: null, d: 2 }, e: 3 }
+
     expect(cleanObject(obj, { recursive: false })).toStrictEqual({
       a: 1,
       b: { c: null, d: 2 },
@@ -495,6 +533,7 @@ describe(cleanObject, () => {
 
   it('should handle multiple clean options together', () => {
     const obj = { a: 1, b: '', c: null, d: 0, e: undefined, f: [] }
+
     expect(
       cleanObject(obj, {
         cleanEmptyString: true,
@@ -507,6 +546,7 @@ describe(cleanObject, () => {
   it('should not mutate original object', () => {
     const obj = { a: 1, b: null, c: 3 }
     const result = cleanObject(obj)
+
     expect(result).not.toBe(obj)
     expect(obj).toStrictEqual({ a: 1, b: null, c: 3 })
   })
@@ -524,6 +564,7 @@ describe(cleanObjectInPlace, () => {
   it('should mutate and return the source object', () => {
     const obj = { a: 1, b: null, c: 3 }
     const result = cleanObjectInPlace(obj)
+
     expect(result).toBe(obj)
     expect(obj).toStrictEqual({ a: 1, c: 3 })
   })
@@ -533,12 +574,14 @@ describe(sortObjectKeys, () => {
   it('should sort object keys alphabetically', () => {
     const obj = { c: 3, a: 1, b: 2 }
     const result = sortObjectKeys(obj)
+
     expect(Object.keys(result)).toStrictEqual(['a', 'b', 'c'])
     expect(result).toStrictEqual({ a: 1, b: 2, c: 3 })
   })
 
   it('should handle empty object', () => {
     const obj = {}
+
     expect(sortObjectKeys(obj)).toStrictEqual({})
   })
 
@@ -547,12 +590,14 @@ describe(sortObjectKeys, () => {
     const result = sortObjectKeys(obj, {
       compareFn: (a, b) => b.localeCompare(a), // reverse order
     })
+
     expect(Object.keys(result)).toStrictEqual(['c', 'b', 'a'])
   })
 
   it('should not sort nested objects by default', () => {
     const obj = { c: 3, a: 1, nested: { z: 3, x: 1, y: 2 } }
     const result = sortObjectKeys(obj)
+
     expect(Object.keys(result)).toStrictEqual(['a', 'c', 'nested'])
     expect(Object.keys(result.nested)).toStrictEqual(['z', 'x', 'y'])
   })
@@ -560,6 +605,7 @@ describe(sortObjectKeys, () => {
   it('should sort nested objects when deep is true', () => {
     const obj = { c: 3, a: 1, nested: { z: 3, x: 1, y: 2 } }
     const result = sortObjectKeys(obj, { deep: true })
+
     expect(Object.keys(result)).toStrictEqual(['a', 'c', 'nested'])
     expect(Object.keys(result.nested)).toStrictEqual(['x', 'y', 'z'])
   })
@@ -576,6 +622,7 @@ describe(sortObjectKeys, () => {
       },
     }
     const result = sortObjectKeys(obj, { deep: true })
+
     expect(Object.keys(result)).toStrictEqual(['a', 'z'])
     expect(Object.keys(result.a)).toStrictEqual(['b', 'c'])
     expect(Object.keys(result.a.b)).toStrictEqual(['x', 'y'])
@@ -584,11 +631,13 @@ describe(sortObjectKeys, () => {
   it('should not modify arrays in values', () => {
     const obj = { c: [3, 2, 1], a: 1, b: 2 }
     const result = sortObjectKeys(obj)
+
     expect(result.c).toStrictEqual([3, 2, 1])
   })
 
   it('should preserve property descriptors', () => {
     const obj = { b: 2, a: 1 }
+
     Object.defineProperty(obj, 'c', {
       value: 3,
       enumerable: true,
@@ -596,6 +645,7 @@ describe(sortObjectKeys, () => {
     })
     const result = sortObjectKeys(obj)
     const descriptor = Object.getOwnPropertyDescriptor(result, 'c')
+
     expect(descriptor?.writable).toBeFalsy()
   })
 
@@ -604,6 +654,7 @@ describe(sortObjectKeys, () => {
     const expectedValue = 1
     const getter = () => expectedValue
     const obj = { z: 2, [symbol]: 3 }
+
     Object.defineProperty(obj, 'a', {
       configurable: true,
       enumerable: false,
@@ -623,6 +674,7 @@ describe(sortObjectKeys, () => {
       right: shared,
       left: shared,
     }
+
     obj['self'] = obj
 
     const result = sortObjectKeys(obj, { deep: true })
@@ -647,7 +699,7 @@ describe(cloneDeep, () => {
   it('should retain opaque built-ins by identity instead of making invalid instances', () => {
     const url = new URL('https://example.com/path')
     // Exercise a boxed primitive's internal slots.
-    // oxlint-disable-next-line no-new-wrappers, unicorn/new-for-builtins
+    // oxlint-disable-next-line no-new-wrappers
     const boxed = new Number(42)
     const source = { url, boxed, nested: { value: 1 } }
     const result = cloneDeep(source)
@@ -708,7 +760,14 @@ describe(cloneDeep, () => {
   })
 
   it('should handle circular references with WeakMap', () => {
-    const original: any = { a: 1, b: { c: 2 } }
+    interface CircularObject {
+      a: number
+      b: { c: number; parent?: CircularObject }
+      self?: CircularObject
+    }
+
+    const original: CircularObject = { a: 1, b: { c: 2 } }
+
     original.self = original
     original.b.parent = original
 
@@ -744,7 +803,7 @@ describe(cloneDeep, () => {
 
   it('should clone objects with symbol keys', () => {
     const sym = Symbol('test')
-    const original: any = { [sym]: 'value', regular: 'key' }
+    const original = { [sym]: 'value', regular: 'key' }
     const cloned = cloneDeep(original)
 
     expect(cloned[sym]).toBe('value')
@@ -778,6 +837,7 @@ describe(cloneDeep, () => {
       map: new Map([[key, { nested: true }]]),
       set: new Set([{ value: 1 }]),
     }
+
     original.regexp.lastIndex = 2
 
     const cloned = cloneDeep(original)
@@ -798,6 +858,7 @@ describe(cloneDeep, () => {
       metadata: { nested: boolean }
       [symbol]: string
     }
+
     Object.defineProperty(original, 'metadata', {
       configurable: false,
       enumerable: false,
@@ -823,6 +884,7 @@ describe(cloneDeep, () => {
   it('should clone SharedArrayBuffer values and backed views', () => {
     const buffer = new SharedArrayBuffer(3)
     const view = new Uint8Array(buffer)
+
     view.set([1, 2, 3])
 
     const clonedBuffer = cloneDeep(buffer)
@@ -840,22 +902,27 @@ describe(cloneDeep, () => {
       view: Uint8Array
     }
     const view = new Uint8Array(buffer)
+
     buffer.view = view
 
     const cloned = cloneDeep(view)
 
     expect(cloned).not.toBe(view)
     expect(cloned.buffer).not.toBe(buffer)
-    expect((cloned.buffer as typeof buffer).view).toBe(cloned)
+    expect(cloned.buffer.view).toBe(cloned)
   })
 
   it('should preserve prototypes and property descriptors without invoking getters', () => {
     class Model {
       value = 1
     }
+
     const nested = true
-    const getter = () => ({ nested })
+    const getter = () => ({
+      nested,
+    })
     const original = new Model()
+
     Object.defineProperty(original, 'computed', {
       enumerable: false,
       get: getter,
@@ -902,6 +969,7 @@ describe(deepMerge, () => {
 
   it('should preserve cycles separately when merging into distinct destinations', () => {
     const shared: Record<string, unknown> = { enabled: true }
+
     shared['self'] = shared
     const result = deepMerge(
       { a: { onlyA: 1 }, b: { onlyB: 2 } },
@@ -923,6 +991,7 @@ describe(deepMerge, () => {
       { a: [1], b: [2] },
       { a: shared, b: shared },
     )
+
     expect(result).toStrictEqual({ a: [1, 3], b: [2, 3] })
     expect(shared).toStrictEqual([3])
   })
@@ -944,6 +1013,7 @@ describe(deepMerge, () => {
 
   it('should retain independent circular arrays when concatenating shared inputs', () => {
     const shared: unknown[] = []
+
     shared.push(shared)
     const result = deepMergeWithOptions(
       { arrayStrategy: 'concat' },
@@ -1009,6 +1079,7 @@ describe(deepMerge, () => {
 
   it('should safely merge special keys and cyclic records', () => {
     const source: Record<string, unknown> = { value: 1 }
+
     source['self'] = source
     const special = JSON.parse('{"__proto__":{"polluted":true}}') as Record<
       string,
@@ -1025,6 +1096,7 @@ describe(deepMerge, () => {
 
   it('should preserve references to earlier operands in the final graph', () => {
     const first: Record<string, unknown> = {}
+
     first['self'] = first
 
     const result = deepMerge(first, { reference: first })
@@ -1047,10 +1119,7 @@ describe(deepMerge, () => {
     const left = { nested: { count: 1 }, list: [1, 2] }
     const right = { nested: { count: 2 }, list: [3] }
 
-    const result = deepMerge(left, right) as {
-      nested: { count: number }
-      list: number[]
-    }
+    const result = deepMerge(left, right)
 
     expect(result).toStrictEqual({ nested: { count: 2 }, list: [3] })
     expect(left).toStrictEqual({ nested: { count: 1 }, list: [1, 2] })
@@ -1202,6 +1271,7 @@ describe(setIn, () => {
 
   it('should preserve unrelated sparse slots in immutable array updates', () => {
     const source = { items: ['a', 'b', 'c'] }
+
     delete source.items[0]
     const result = setIn(source, ['items', 2], 'updated')
 

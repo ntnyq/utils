@@ -2,7 +2,7 @@
  * Gets the intersection of two arrays.
  * @param a - The first array.
  * @param b - The second array.
- * @returns A new array containing items present in both arrays.
+ * @returns Matching items from `a` in their original order, including duplicates.
  *
  * @example
  *

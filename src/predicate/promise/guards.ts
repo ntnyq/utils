@@ -5,12 +5,13 @@ import { getObjectTag, isFunction } from '../primitive'
  */
 function hasPromiseApi<T = unknown>(value: unknown): value is Promise<T> {
   return (
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    isFunction((value as Promise<T>)?.then) &&
-    // eslint-disable-next-line @typescript-eslint/unbound-method
-    isFunction((value as Promise<T>)?.catch)
+    value !== null &&
+    (typeof value === 'object' || isFunction(value)) &&
+    isFunction(Reflect.get(value, 'then')) &&
+    isFunction(Reflect.get(value, 'catch'))
   )
 }
+
 /**
  * Checks whether a value is a native Promise instance.
  * @param value - The value to test.

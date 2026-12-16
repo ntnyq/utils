@@ -19,5 +19,5 @@
  * ```
  */
 export function countCodePoints(value: string): number {
-  return [...value].length
+  return Array.from(value).length
 }

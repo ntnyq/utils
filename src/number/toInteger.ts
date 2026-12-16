@@ -7,40 +7,51 @@ import {
   isUndefined,
 } from '../predicate'
 
+/**
+ * Controls integer conversion, fallback values, and range enforcement.
+ */
 export interface ToIntegerOptions {
   /**
-   * The number to convert to an integer.
+   * Fallback returned when a conversion or range policy uses `useDefault`.
    *
    * @default 0
    */
   defaultValue?: number
 
   /**
+   * Truncate fractional values toward zero instead of treating them as errors.
+   *
    * @default false
    */
   allowDecimal?: boolean
 
   /**
+   * Return NaN directly when numeric conversion produces NaN.
+   *
    * @default false
    */
   allowNaN?: boolean
 
   /**
+   * Return the default, throw, or preserve the input on conversion failure.
+   *
    * @default `useDefault`
    */
   onError?: 'useDefault' | 'throwError' | 'returnOriginal'
 
   /**
-   * Minimum value of the number. included
+   * Inclusive lower bound, rounded up to an integer.
    */
   min?: number
 
   /**
-   * Maximum value of the number. included
+   * Inclusive upper bound, rounded down to an integer.
    */
   max?: number
 
   /**
+   * Clamp out-of-range values, return the default, or throw.
+   *
    * @default `clamp`
    */
   outOfRange?: 'clamp' | 'useDefault' | 'throwError'
@@ -49,8 +60,12 @@ export interface ToIntegerOptions {
 /**
  * Converts a value to an integer using the provided conversion options.
  * @param value - The value to convert.
- * @param options - Options that control error handling, range limits, and decimal support.
- * @returns The converted integer result.
+ * @param options - Conversion, error handling, and range options.
+ * @returns The integer or an allowed NaN. On failure, the selected policy
+ * can return the fallback or original input.
+ * @throws {TypeError} When conversion fails and `onError` is `throwError`.
+ * @throws {RangeError} For inverted integer bounds or a range violation
+ * when `outOfRange` is `throwError`.
  *
  * @example
  *
@@ -92,6 +107,7 @@ export function toInteger(
     if (onError === 'throwError') {
       throw error
     }
+
     return onError === 'returnOriginal' ? value : defaultValue
   }
 
@@ -134,12 +150,14 @@ export function toInteger(
   }
 
   let result: number
+
   if (allowDecimal) {
     result = Math.trunc(numberValue)
   } else {
     if (!Number.isInteger(numberValue)) {
       return handleError(new TypeError('Decimal values are not allowed'))
     }
+
     result = numberValue
   }
 
@@ -152,18 +170,15 @@ export function toInteger(
     }
 
     if (result < minVal || result > maxVal) {
-      if (outOfRange === 'throwError') {
-        throw new RangeError(
-          `Value ${result} is out of range [${minVal}, ${maxVal}]`,
-        )
-      }
-
-      if (outOfRange === 'useDefault') {
-        return defaultValue
-      }
-
-      if (outOfRange === 'clamp') {
-        result = Math.max(minVal, Math.min(maxVal, result))
+      switch (outOfRange) {
+        case 'throwError':
+          throw new RangeError(
+            `Value ${result} is out of range [${minVal}, ${maxVal}]`,
+          )
+        case 'useDefault':
+          return defaultValue
+        case 'clamp':
+          return Math.max(minVal, Math.min(maxVal, result))
       }
     }
   }

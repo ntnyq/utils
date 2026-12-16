@@ -1,6 +1,9 @@
 import type { Awaitable } from '../types'
 import { raceWithSignal } from './raceWithSignal'
 
+/**
+ * Limits concurrent mapper calls and provides a shared cancellation signal.
+ */
 export interface MapAsyncOptions {
   /**
    * Maximum number of mapper calls running at once.
@@ -18,12 +21,20 @@ export interface MapAsyncOptions {
   signal?: AbortSignal
 }
 
+/**
+ * Maps an item at its original zero-based index, optionally observing
+ * cancellation.
+ */
 export type MapAsyncMapper<T, Result> = (
   item: T,
   index: number,
   signal: AbortSignal | undefined,
 ) => Awaitable<Result>
 
+/**
+ * Accepts positive integer worker limits and `Infinity` for unrestricted
+ * concurrency.
+ */
 function validateConcurrency(concurrency: number): void {
   if (
     concurrency !== Number.POSITIVE_INFINITY &&
@@ -64,6 +75,7 @@ export async function mapAsync<T, Result>(
   options: MapAsyncOptions = {},
 ): Promise<Result[]> {
   const { concurrency = Number.POSITIVE_INFINITY, signal } = options
+
   validateConcurrency(concurrency)
   signal?.throwIfAborted()
 
@@ -78,24 +90,23 @@ export async function mapAsync<T, Result>(
   let nextIndex = 0
 
   const runWorker = async () => {
-    while (true) {
-      if (isStopped) {
-        return
-      }
-
+    while (!isStopped) {
       signal?.throwIfAborted()
       const index = nextIndex
+
       nextIndex++
+
       if (index >= sourceItems.length) {
         return
       }
 
       try {
         // Each worker is intentionally sequential; worker count is the limit.
-        // oxlint-disable-next-line no-await-in-loop
+        // oxlint-disable-next-line no-await-in-loop, typescript/no-non-null-assertion -- The index is within the source snapshot.
         results[index] = await mapper(sourceItems[index]!, index, signal)
       } catch (error) {
         isStopped = true
+
         throw error
       }
     }
@@ -104,10 +115,12 @@ export async function mapAsync<T, Result>(
   const workers = Promise.all(
     Array.from({ length: workerCount }, () => runWorker()),
   )
+
   if (signal) {
     await raceWithSignal(workers, signal)
   } else {
     await workers
   }
+
   return results
 }

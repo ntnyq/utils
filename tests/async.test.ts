@@ -12,7 +12,6 @@ describe(createDeferred, () => {
     const { promise, resolve } = createDeferred<string>()
     const onFulfilled = vi.fn()
     const onRejected = vi.fn()
-    // oxlint-disable-next-line promise/prefer-await-to-then -- Observe settlement without blocking the pending-state assertion.
     const observed = promise.then(onFulfilled).catch(onRejected)
 
     await Promise.resolve()
@@ -41,6 +40,7 @@ describe(createDeferred, () => {
   it('should resolve void promises without a value', async () => {
     // oxlint-disable-next-line typescript/no-invalid-void-type -- A void result permits resolve() without an argument.
     const { promise, resolve } = createDeferred<void>()
+
     resolve()
 
     await expect(promise).resolves.toBeUndefined()
@@ -50,6 +50,7 @@ describe(createDeferred, () => {
     'should reject with the original reason: %s',
     async reason => {
       const { promise, reject, resolve } = createDeferred<number>()
+
       reject(reason)
       resolve(1)
       reject(new Error('ignored'))
@@ -84,6 +85,7 @@ describe(createDeferred, () => {
     const source = createDeferred<number>()
     const { promise, resolve } = createDeferred<number>()
     const reason = new Error('source failed')
+
     resolve(source.promise)
     source.reject(reason)
 
@@ -95,6 +97,7 @@ describe(createDeferred, () => {
     // oxlint-disable-next-line unicorn/no-thenable -- Exercise adoption of a non-Promise thenable.
     const thenable: PromiseLike<number> = { then: ready.then.bind(ready) }
     const { promise, resolve } = createDeferred<number>()
+
     resolve(thenable)
 
     await expect(promise).resolves.toBe(42)
@@ -118,6 +121,7 @@ describe(raceWithSignal, () => {
     const removeListener = vi.spyOn(signal, 'removeEventListener')
     const task = createDeferred<string>()
     const result = raceWithSignal(task.promise, signal)
+
     task.resolve('ready')
 
     await expect(result).resolves.toBe('ready')
@@ -142,6 +146,7 @@ describe(raceWithSignal, () => {
     const controller = new AbortController()
     const task = createDeferred<number>()
     const result = raceWithSignal(task.promise, controller.signal)
+
     controller.abort('stopped')
 
     await expect(result).rejects.toBe('stopped')
@@ -150,10 +155,12 @@ describe(raceWithSignal, () => {
 
   it('should prefer an already aborted signal even for settled tasks', async () => {
     const signal = AbortSignal.abort()
+
     await expect(raceWithSignal(Promise.resolve('ready'), signal)).rejects.toBe(
       signal.reason,
     )
     const rejected = Promise.reject(new Error('late failure'))
+
     await expect(raceWithSignal(rejected, signal)).rejects.toBe(signal.reason)
   })
 })
@@ -161,10 +168,20 @@ describe(raceWithSignal, () => {
 describe(waitFor, () => {
   it('should resolve after specified ms', async () => {
     vi.useFakeTimers()
-    const promise = waitFor(100)
-    vi.advanceTimersByTime(100)
-    await promise
-    vi.useRealTimers()
+
+    try {
+      const settled = vi.fn()
+      const promise = waitFor(100).then(settled)
+
+      await vi.advanceTimersByTimeAsync(99)
+      expect(settled).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(1)
+      await promise
+      expect(settled).toHaveBeenCalledOnce()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 
@@ -180,6 +197,7 @@ describe(mapAsync, () => {
         maximumActiveCount = Math.max(maximumActiveCount, activeCount)
         await waitFor(delay)
         activeCount--
+
         return delay / 5
       },
       { concurrency: 2 },
@@ -204,6 +222,7 @@ describe(mapAsync, () => {
           source[1] = 99
           await waitFor(0)
         }
+
         return value
       },
       { concurrency: 1 },
@@ -228,9 +247,11 @@ describe(mapAsync, () => {
       [1, 2, 3],
       value => {
         visited.push(value)
+
         if (value === 2) {
           throw new Error('failed')
         }
+
         return value
       },
       { concurrency: 1 },
@@ -244,6 +265,7 @@ describe(mapAsync, () => {
     const controller = new AbortController()
     const reason = new Error('stopped')
     const mapper = vi.fn((value: number) => value)
+
     controller.abort(reason)
 
     await expect(
@@ -262,6 +284,7 @@ describe(mapAsync, () => {
         receivedSignals.push(signal)
         await waitFor(0)
         signal?.throwIfAborted()
+
         return true
       },
       { concurrency: 1, signal: controller.signal },
@@ -277,6 +300,7 @@ describe(mapAsync, () => {
     const controller = new AbortController()
     const mapper = vi.fn(() => {
       controller.abort('stopped')
+
       return 'done'
     })
 
@@ -299,6 +323,7 @@ describe(retry, () => {
     const controller = new AbortController()
     const operation = vi.fn(() => 'value')
     const result = retry(operation, { signal: controller.signal })
+
     controller.abort(new Error('cancelled'))
 
     await expect(result).rejects.toThrow('cancelled')
@@ -311,9 +336,11 @@ describe(retry, () => {
     const result = await retry(
       ({ attempt }) => {
         attempts.push(attempt)
+
         if (attempt < 3) {
           throw new Error(`attempt ${attempt} failed`)
         }
+
         return 'done'
       },
       { maxAttempts: 3 },
@@ -324,17 +351,18 @@ describe(retry, () => {
   })
 
   it('should reject with the final operation error', async () => {
-    const errors = [new Error('first'), new Error('second')]
+    const firstError = new Error('first')
+    const finalError = new Error('second')
     let index = 0
 
     await expect(
       retry(
         () => {
-          throw errors[index++]
+          throw index++ === 0 ? firstError : finalError
         },
         { maxAttempts: 2 },
       ),
-    ).rejects.toBe(errors[1])
+    ).rejects.toBe(finalError)
   })
 
   it('should apply callback-based backoff between attempts', async () => {
@@ -373,7 +401,7 @@ describe(retry, () => {
     const operation = vi.fn(() => {
       throw error
     })
-    const shouldRetry = vi.fn(async () => false)
+    const shouldRetry = vi.fn(() => Promise.resolve(false))
 
     await expect(
       retry(operation, {
@@ -389,6 +417,7 @@ describe(retry, () => {
     const controller = new AbortController()
     const reason = new Error('stopped')
     const operation = vi.fn(() => true)
+
     controller.abort(reason)
 
     await expect(retry(operation, { signal: controller.signal })).rejects.toBe(
@@ -404,7 +433,7 @@ describe(retry, () => {
     const result = retry(
       ({ signal }) => {
         receivedSignal = signal
-        // oxlint-disable-next-line promise/avoid-new
+
         return new Promise<never>(() => {})
       },
       { signal: controller.signal },

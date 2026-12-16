@@ -1,6 +1,9 @@
 import { isUndefined } from '../predicate'
 import { hasOwn } from './hasOwn'
 
+/**
+ * Controls whether to retain selected properties with undefined values.
+ */
 export interface ObjectPickOptions {
   /**
    * If true, properties with `undefined` values will be omitted from the result object.
@@ -32,12 +35,14 @@ export function pick<T, K extends keyof T>(
   options: ObjectPickOptions = {},
 ): Pick<T, K> {
   const { omitUndefined = false } = options
+
   return keys.reduce(
     (result, key) => {
-      if (object && hasOwn(object, key)) {
+      if (Boolean(object) && hasOwn(object, key)) {
         if (omitUndefined && isUndefined(object[key])) {
           return result
         }
+
         Object.defineProperty(result, key, {
           configurable: true,
           enumerable: true,
@@ -45,6 +50,7 @@ export function pick<T, K extends keyof T>(
           writable: true,
         })
       }
+
       return result
     },
     {} as Pick<T, K>,

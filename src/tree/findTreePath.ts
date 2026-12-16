@@ -1,6 +1,9 @@
 import { traverseTree } from './traverseTree'
 import type { TreeTraversalContext, TreeTraversalOptions } from './types'
 
+/**
+ * Selects the child property and cycle policy for path searches.
+ */
 export type FindTreePathOptions<
   T extends object,
   Key extends keyof T,
@@ -13,7 +16,7 @@ export type FindTreePathOptions<
  *
  * @param roots - Source tree roots.
  * @param predicate - Determines the target node.
- * @param options - Child-key options.
+ * @param options - Child property and cycle handling options.
  * @returns Root-to-node path, or undefined when no node matches.
  *
  * @example
@@ -39,7 +42,9 @@ export function findTreePath<T extends object>(
       if (!predicate(context)) {
         return 'continue'
       }
+
       matchedPath = resolvePath()
+
       return 'stop'
     },
     options,

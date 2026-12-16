@@ -1,7 +1,15 @@
+/**
+ * Input entry accepted by {@link joinNonEmptyValues}, including nullish
+ * placeholders.
+ */
 type JoinableValue = string | number | null | undefined
 
+/**
+ * Controls how retained entries are joined.
+ */
 export interface JoinNonEmptyValuesOptions {
   /**
+   * Text inserted between consecutive retained values.
    * @default ''
    */
   separator?: string
@@ -9,9 +17,10 @@ export interface JoinNonEmptyValuesOptions {
 
 /**
  * Joins non-empty strings and numbers into a single string.
- * @param array - An array of strings or numbers.
+ * @param array - Values to join. Empty strings, nullish entries, and NaN are skipped.
  * @param options - An object of options.
- * @returns A string.
+ * @returns The joined values, including zero, or an empty string if none remain.
+ *
  * @example
  *
  * ```typescript
@@ -22,15 +31,16 @@ export interface JoinNonEmptyValuesOptions {
  * })
  * console.log(result) // => 'hello world'
  * ```
- *
  */
 export function joinNonEmptyValues(
   array: readonly JoinableValue[],
   options: JoinNonEmptyValuesOptions = {},
 ): string {
   const { separator = '' } = options
+
   if (!Array.isArray(array) || !array.length) {
     return ''
   }
+
   return array.filter(i => Boolean(i) || i === 0).join(separator)
 }

@@ -1,7 +1,13 @@
 import type { PathInput, PathSegment } from './getIn'
 
+/**
+ * ASCII digit recognized by the string path parser.
+ */
 type DecimalDigit = '0' | '1' | '2' | '3' | '4' | '5' | '6' | '7' | '8' | '9'
 
+/**
+ * Tests whether a non-empty segment consists entirely of decimal digits.
+ */
 type IsDecimalDigits<Value extends string> = Value extends ''
   ? false
   : Value extends `${DecimalDigit}${infer Rest}`
@@ -10,6 +16,9 @@ type IsDecimalDigits<Value extends string> = Value extends ''
       : IsDecimalDigits<Rest>
     : false
 
+/**
+ * Converts digit-only string literals to numeric keys for path inference.
+ */
 type NormalizeStringSegment<Value extends string> =
   IsDecimalDigits<Value> extends true
     ? Value extends `${infer NumericValue extends number}`
@@ -17,6 +26,10 @@ type NormalizeStringSegment<Value extends string> =
       : number
     : Value
 
+/**
+ * Splits a literal path into typed segments, ignoring empty components as the
+ * runtime parser does.
+ */
 type SplitStringPath<
   Path extends string,
   Separator extends string,
@@ -31,6 +44,10 @@ type SplitStringPath<
     ? Segments
     : [...Segments, NormalizeStringSegment<Path>]
 
+/**
+ * Applies a nested deletion to the selected tuple element or the element type
+ * of a variable-length array.
+ */
 type DeleteArrayNestedValue<
   Items extends readonly unknown[],
   Index extends number,
@@ -45,6 +62,10 @@ type DeleteArrayNestedValue<
         : Items[Key]
     }
 
+/**
+ * Follows one object property or array index and applies the remaining
+ * deletion path.
+ */
 type DeleteNestedValue<
   T,
   Key extends PathSegment,
@@ -61,6 +82,10 @@ type DeleteNestedValue<
       }
     : T
 
+/**
+ * Removes an object key from the type. Array types keep their shape because
+ * deletion leaves a hole.
+ */
 type DeleteProperty<T, Key extends PathSegment> = T extends readonly unknown[]
   ? T
   : T extends object
@@ -71,6 +96,10 @@ type DeleteProperty<T, Key extends PathSegment> = T extends readonly unknown[]
       }
     : T
 
+/**
+ * Follows a tuple of segments and omits the final property. Empty paths
+ * preserve the input type.
+ */
 type DeletePathValue<
   T,
   Path extends readonly PathSegment[],
@@ -83,6 +112,9 @@ type DeletePathValue<
     : DeleteNestedValue<T, Head, Tail>
   : T
 
+/**
+ * Infers the configured path separator or a dot when omitted.
+ */
 type ResolveDeleteInSeparator<Options extends DeleteInOptions> =
   Options extends {
     separator: infer Separator
@@ -94,6 +126,10 @@ type ResolveDeleteInSeparator<Options extends DeleteInOptions> =
       ? string
       : '.'
 
+/**
+ * Shape after deleting a known path. Dynamic paths and unsupported separators
+ * fall back to `object`.
+ */
 export type DeleteInResult<
   T extends object,
   Path extends PathInput,
@@ -112,6 +148,9 @@ export type DeleteInResult<
       : DeletePathValue<T, Path>
     : object
 
+/**
+ * Controls path splitting and whether deletion modifies the source object.
+ */
 export interface DeleteInOptions {
   /**
    * Whether to mutate the original object.
@@ -128,6 +167,10 @@ export interface DeleteInOptions {
   separator?: string
 }
 
+/**
+ * Copies segment arrays unchanged. For strings, drops empty segments and
+ * converts digit-only segments to numbers.
+ */
 function normalizePath(path: PathInput, separator: string): PathSegment[] {
   if (typeof path !== 'string') {
     return [...path]
@@ -143,8 +186,16 @@ function normalizePath(path: PathInput, separator: string): PathSegment[] {
     .map(segment => (/^\d+$/u.test(segment) ? Number(segment) : segment))
 }
 
+/**
+ * Property names rejected in update paths to prevent changes through the
+ * prototype chain.
+ */
 const UNSAFE_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
 
+/**
+ * Rejects a path containing a reserved property name before any changes are
+ * made.
+ */
 function assertSafePath(segments: readonly PathSegment[]): void {
   const unsafeSegment = segments.find(
     segment => typeof segment === 'string' && UNSAFE_PATH_SEGMENTS.has(segment),
@@ -155,10 +206,17 @@ function assertSafePath(segments: readonly PathSegment[]): void {
   }
 }
 
+/**
+ * Checks whether a value is a non-null object that can contain nested
+ * properties.
+ */
 function isObjectLike(value: unknown): value is Record<PathSegment, unknown> {
   return typeof value === 'object' && value !== null
 }
 
+/**
+ * Requires every segment, including the final key, to be an own property.
+ */
 function hasOwnPath(target: object, segments: readonly PathSegment[]): boolean {
   let current: unknown = target
 
@@ -166,15 +224,19 @@ function hasOwnPath(target: object, segments: readonly PathSegment[]): boolean {
     if (!isObjectLike(current) || !Object.hasOwn(current, segment)) {
       return false
     }
+
     current = current[segment]
   }
 
   return true
 }
 
+/**
+ * Shallow-copies one container along the deletion path, preserving holes in
+ * arrays.
+ */
 function cloneContainer(value: object): Record<PathSegment, unknown> {
   // `slice` preserves sparse array slots while spread materializes them.
-  // oxlint-disable-next-line unicorn/prefer-spread
   return (Array.isArray(value) ? value.slice() : { ...value }) as Record<
     PathSegment,
     unknown
@@ -190,7 +252,8 @@ function cloneContainer(value: object): Record<PathSegment, unknown> {
  * @param target - Source object.
  * @param path - Dot-path string or path segments.
  * @param options - Separator and mutation options.
- * @returns The updated object, or the original object when the path is absent.
+ * @returns The updated object, or the original object when the path is absent or empty.
+ * @throws {TypeError} If the path contains a reserved prototype key.
  *
  * @example
  *
@@ -223,6 +286,7 @@ export function deleteIn<T extends object>(
   if (segments.length === 0) {
     return target
   }
+
   assertSafePath(segments)
 
   if (!hasOwnPath(target, segments)) {
@@ -235,8 +299,10 @@ export function deleteIn<T extends object>(
     for (const [index, key] of segments.entries()) {
       if (index === segments.length - 1) {
         delete current[key]
+
         return target
       }
+
       current = current[key] as Record<PathSegment, unknown>
     }
   }
@@ -248,11 +314,13 @@ export function deleteIn<T extends object>(
   for (const [index, key] of segments.entries()) {
     if (index === segments.length - 1) {
       delete current[key]
+
       return root
     }
 
     const sourceNext = sourceCurrent[key] as object
     const clonedNext = cloneContainer(sourceNext)
+
     current[key] = clonedNext
     current = clonedNext
     sourceCurrent = sourceNext as Record<PathSegment, unknown>

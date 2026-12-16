@@ -132,7 +132,7 @@ describe(isString, () => {
   it('should return true for strings', () => {
     expect(isString('')).toBeTruthy()
     expect(isString('hello')).toBeTruthy()
-    expect(isString(String('test'))).toBeTruthy()
+    expect(isString(String(123))).toBeTruthy()
   })
 
   it('should return false for non-strings', () => {
@@ -542,6 +542,7 @@ describe(isEmptyMap, () => {
 
   it('should return false for non-empty Maps', () => {
     const map = new Map([['a', 1]])
+
     expect(isEmptyMap(map)).toBeFalsy()
   })
 
@@ -600,6 +601,7 @@ describe(isEmptySet, () => {
 
   it('should return false for non-empty Sets', () => {
     const set = new Set([1, 2, 3])
+
     expect(isEmptySet(set)).toBeFalsy()
   })
 
@@ -664,7 +666,6 @@ describe(isAllEmpty, () => {
 describe(isRegExp, () => {
   it('should return true for RegExp instances', () => {
     expect(isRegExp(/test/u)).toBeTruthy()
-    // eslint-disable-next-line prefer-regex-literals
     expect(isRegExp(new RegExp('test', 'u'))).toBeTruthy()
   })
 
@@ -706,9 +707,8 @@ describe(isError, () => {
 describe(isNativePromise, () => {
   it('should return true for native Promise instances', () => {
     expect(isNativePromise(Promise.resolve())).toBeTruthy()
-    // eslint-disable-next-line prefer-promise-reject-errors, promise/prefer-await-to-then
+    // eslint-disable-next-line prefer-promise-reject-errors
     expect(isNativePromise(Promise.reject().catch(() => {}))).toBeTruthy()
-    // oxlint-disable-next-line promise/avoid-new
     expect(isNativePromise(new Promise(() => {}))).toBeTruthy()
   })
 
@@ -723,7 +723,6 @@ describe(isNativePromise, () => {
 describe(isPromise, () => {
   it('should return true for Promise instances', () => {
     expect(isPromise(Promise.resolve())).toBeTruthy()
-    // oxlint-disable-next-line promise/avoid-new
     expect(isPromise(new Promise(() => {}))).toBeTruthy()
   })
 
@@ -733,6 +732,7 @@ describe(isPromise, () => {
       then: () => {},
       catch: () => {},
     }
+
     expect(isPromise(promiseLike)).toBeTruthy()
   })
 
@@ -764,6 +764,7 @@ describe(isIterable, () => {
 describe(isBlob, () => {
   it('should return true for Blob instances', () => {
     const blob = new Blob(['test'])
+
     expect(isBlob(blob)).toBeTruthy()
   })
 
@@ -776,6 +777,7 @@ describe(isBlob, () => {
 describe(isFormData, () => {
   it('should return true for FormData instances', () => {
     const formData = new FormData()
+
     expect(isFormData(formData)).toBeTruthy()
   })
 
@@ -788,6 +790,7 @@ describe(isFormData, () => {
 describe(isFile, () => {
   it('should return true for File instances', () => {
     const file = new File(['test'], 'test.txt')
+
     expect(isFile(file)).toBeTruthy()
   })
 
@@ -899,6 +902,7 @@ describe(isDeepEqual, () => {
 
   it('should enforce shared-reference correspondence even for identical objects', () => {
     const shared = {}
+
     expect(
       isDeepEqual(
         { first: shared, second: shared },
@@ -915,6 +919,7 @@ describe(isDeepEqual, () => {
     const reversedValues = [...values].reverse()
     const leftMap = new Map(values.map(value => [value, value]))
     const rightMap = new Map(reversedValues.map(value => [value, value]))
+
     expect(isDeepEqual(new Set(values), new Set(reversedValues))).toBeTruthy()
     expect(isDeepEqual(leftMap, rightMap)).toBeTruthy()
   })
@@ -991,6 +996,7 @@ describe(isDeepEqual, () => {
       a: [1, 2, { b: 4 }],
       c: { d: [4, 5, 6] },
     }
+
     expect(isDeepEqual(obj1, obj2)).toBeTruthy()
     expect(isDeepEqual(obj1, obj3)).toBeFalsy()
   })
@@ -1023,6 +1029,7 @@ describe(isDeepEqual, () => {
   it('should compare attached properties on supported built-ins', () => {
     const left = new Date(0) as Date & { metadata: { value: number } }
     const right = new Date(0) as Date & { metadata: { value: number } }
+
     left.metadata = { value: 1 }
     right.metadata = { value: 2 }
 
@@ -1035,6 +1042,7 @@ describe(isDeepEqual, () => {
     const left = new SharedArrayBuffer(2)
     const equal = new SharedArrayBuffer(2)
     const different = new SharedArrayBuffer(2)
+
     new Uint8Array(left).set([1, 2])
     new Uint8Array(equal).set([1, 2])
     new Uint8Array(different).set([1, 3])
@@ -1060,12 +1068,14 @@ describe(isDeepEqual, () => {
   it('should compare cyclic graphs without overflowing the stack', () => {
     const left: Record<string, unknown> = { value: 1 }
     const right: Record<string, unknown> = { value: 1 }
+
     left['self'] = left
     right['self'] = right
 
     expect(isDeepEqual(left, right)).toBeTruthy()
 
     const different: Record<string, unknown> = { value: 1 }
+
     different['self'] = { value: 1, self: different }
     expect(isDeepEqual(left, different)).toBeFalsy()
   })
@@ -1073,6 +1083,7 @@ describe(isDeepEqual, () => {
   it('should only consider the same function reference equal', () => {
     const value = 1
     const fn = () => value
+
     expect(isDeepEqual(fn, fn)).toBeTruthy()
     expect(
       isDeepEqual(

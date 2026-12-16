@@ -10,74 +10,89 @@ import {
 import { cloneDeepInternal } from './cloneDeepInternal'
 import { isPlainObject } from './isPlainObject'
 
+/**
+ * Preserves array types and models nested object properties as potentially
+ * removed.
+ */
 type CleanObjectValue<Value> = Value extends readonly unknown[]
   ? Value
   : Value extends object
     ? CleanObjectResult<Value>
     : Value
 
+/**
+ * An object whose keys are optional because cleaning can remove values at any
+ * depth.
+ */
 export type CleanObjectResult<T extends object> = {
   [Key in keyof T]?: CleanObjectValue<T[Key]>
 }
 
+/**
+ * Selects which values to remove from enumerable string-keyed data
+ * properties.
+ */
 export interface CleanObjectOptions {
   /**
-   * clean undefined
+   * Remove properties with the value `undefined`.
    *
    * @default true
    */
   cleanUndefined?: boolean
 
   /**
-   * clean null
+   * Remove properties with the value `null`.
    *
    * @default true
    */
   cleanNull?: boolean
 
   /**
-   * clean zero
+   * Remove numeric zeros.
    *
    * @default false
    */
   cleanZero?: boolean
 
   /**
-   * clean NaN
+   * Remove properties with the value `NaN`.
    *
    * @default true
    */
   cleanNaN?: boolean
 
   /**
-   * clean empty string
+   * Remove empty strings.
    *
    * @default false
    */
   cleanEmptyString?: boolean
 
   /**
-   * clean empty array
+   * Remove empty arrays.
    *
    * @default false
    */
   cleanEmptyArray?: boolean
 
   /**
-   * clean plain objects without own keys
+   * Remove plain objects with no own keys, including those emptied by cleaning.
    *
    * @default false
    */
   cleanEmptyObject?: boolean
 
   /**
-   * recursively clean nested records while preserving circular references
+   * Clean nested records recursively while preserving circular references.
    *
    * @default true
    */
   recursive?: boolean
 }
 
+/**
+ * Checks whether a value matches any enabled removal rule.
+ */
 function shouldCleanValue(
   value: unknown,
   options: Required<CleanObjectOptions>,
@@ -95,6 +110,10 @@ function shouldCleanValue(
   )
 }
 
+/**
+ * Removes matching data properties without invoking accessors. Skips visited
+ * records and references retained from the source.
+ */
 function cleanRecordInPlace(
   object: Record<string, unknown>,
   options: Required<CleanObjectOptions>,
@@ -104,10 +123,12 @@ function cleanRecordInPlace(
   if (object === source || seen.has(object)) {
     return
   }
+
   seen.add(object)
 
   for (const key of Object.keys(object)) {
     const descriptor = Object.getOwnPropertyDescriptor(object, key)
+
     if (descriptor && 'value' in descriptor) {
       const value: unknown = descriptor.value
 
@@ -117,6 +138,7 @@ function cleanRecordInPlace(
         const sourceValue: unknown = source
           ? Object.getOwnPropertyDescriptor(source, key)?.value
           : undefined
+
         cleanRecordInPlace(
           value,
           options,
@@ -140,9 +162,10 @@ function cleanRecordInPlace(
  * Creates a deep-cloned object without the selected empty values.
  * Accessors are preserved without invocation. Values retained by identity
  * during cloning are not recursively cleaned.
- * @param obj - object to be cleaned
- * @param options - clean options
- * @returns cleaned object
+ * @param obj - Source record.
+ * @param options - Removal and recursion options.
+ * @returns A cleaned copy, or an empty object for non-record inputs.
+ *
  * @example
  *
  * ```typescript
@@ -156,19 +179,19 @@ function cleanRecordInPlace(
  *
  * console.log(result) // => { name: 'Alice', meta: { active: true } }
  * ```
- *
  */
 export function cleanObject<T extends object>(
-  obj?: T | undefined | null,
+  obj?: T | null,
   options: CleanObjectOptions = {},
 ): CleanObjectResult<T> {
   if (!isRecord(obj)) {
-    return {} as CleanObjectResult<T>
+    return {}
   }
 
   const cloned = cloneDeepInternal(obj, new WeakMap(), {
     descriptorsConfigurable: true,
   })
+
   return cleanObjectWithOptions(cloned, options, obj)
 }
 
@@ -176,7 +199,7 @@ export function cleanObject<T extends object>(
  * Cleans selected empty values from an object in place.
  * @param obj - Object to mutate.
  * @param options - Clean options.
- * @returns The source object after cleaning.
+ * @returns The source record after cleaning, or an empty object for other inputs.
  *
  * @example
  *
@@ -189,12 +212,16 @@ export function cleanObject<T extends object>(
  * ```
  */
 export function cleanObjectInPlace<T extends object>(
-  obj?: T | undefined | null,
+  obj?: T | null,
   options: CleanObjectOptions = {},
 ): CleanObjectResult<T> {
   return cleanObjectWithOptions(obj, options)
 }
 
+/**
+ * Applies the shared defaults and cleans the supplied record, returning an
+ * empty object for other inputs.
+ */
 function cleanObjectWithOptions<T extends object>(
   obj: T | undefined | null,
   options: CleanObjectOptions,
@@ -213,15 +240,10 @@ function cleanObjectWithOptions<T extends object>(
   }
 
   if (!isRecord(obj)) {
-    return {} as CleanObjectResult<T>
+    return {}
   }
 
-  cleanRecordInPlace(
-    obj as Record<string, unknown>,
-    resolvedOptions,
-    new WeakSet(),
-    source,
-  )
+  cleanRecordInPlace(obj, resolvedOptions, new WeakSet(), source)
 
-  return obj as CleanObjectResult<T>
+  return obj
 }

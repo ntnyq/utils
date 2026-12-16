@@ -1,7 +1,17 @@
-// eslint-disable-next-line no-control-regex
+/**
+ * Combining marks removed after Unicode decomposition.
+ */
 const rCombining = /[\u0300-\u036F]/gu
+
+/**
+ * ASCII control characters discarded before creating separators.
+ */
 // oxlint-disable-next-line no-control-regex
 const rControl = /[\u0000-\u001F]/gu
+
+/**
+ * Runs of whitespace and punctuation replaced with a single hyphen.
+ */
 const rSpecial = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/gu
 
 /**
@@ -28,7 +38,7 @@ export function slugify(str: string): string {
       .replaceAll(rControl, '')
       // Replace special characters
       .replaceAll(rSpecial, '-')
-      // Remove continuos separators
+      // Collapse consecutive separators
       .replaceAll(/-{2,}/gu, '-')
       // Remove prefixing and trailing separators
       .replaceAll(/^-+|-+$/gu, '')

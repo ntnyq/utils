@@ -96,6 +96,7 @@ describe('storage unit conversion', () => {
         omitTrailingZeros: false,
         unitStyle: 'iec',
       }
+
       expect(formatByteSize(1024, { separator: '' })).toBe('1KB')
       expect(formatByteSize(1024, options)).toBe('1.0 KiB')
       expect(formatByteSize(2 ** 20, options)).toBe('1.0 MiB')
@@ -201,6 +202,7 @@ describe('time unit conversion', () => {
       'should format %s elapsed seconds',
       (seconds, clock, minutes) => {
         const options: FormatDurationClockOptions = { mode: 'totalMinutes' }
+
         expect(formatDurationClock(seconds)).toBe(clock)
         expect(formatDurationClock(seconds, options)).toBe(minutes)
       },

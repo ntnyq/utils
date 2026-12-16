@@ -1,35 +1,52 @@
 import { createPadString } from '../string'
 
 /**
- * Hex color
+ * Hexadecimal RGB notation with one or two digits per channel.
  */
 const RE_VALID_HEX_COLOR = /^#(?:[0-9a-f]{6}|[0-9a-f]{3})$/iu
 
+/**
+ * Accepts only `#RGB` and `#RRGGBB` strings.
+ */
 function validateHexColor(hex: string) {
   if (hex.length !== 4 && hex.length !== 7) {
     return false
   }
+
   if (!hex.startsWith('#')) {
     return false
   }
+
   return RE_VALID_HEX_COLOR.test(hex)
 }
 
+/**
+ * Expands three hexadecimal digits to six after the leading `#` has been
+ * removed.
+ */
 function normalizeHexString(hex: string) {
   return hex.length === 6 ? hex : hex.replaceAll(/./gu, '$&$&')
 }
 
+/**
+ * Rounds to the nearest integer, clamps to 0–255, and maps NaN to zero.
+ */
 function normalizeChannel(value: number): number {
   if (Number.isNaN(value)) {
     return 0
   }
+
   return Math.min(255, Math.max(0, Math.round(value)))
 }
 
+/**
+ * Clamps opacity to 0–1 and maps NaN to transparent.
+ */
 function normalizeAlpha(value: number): number {
   if (Number.isNaN(value)) {
     return 0
   }
+
   return Math.min(1, Math.max(0, value))
 }
 
@@ -46,9 +63,25 @@ function normalizeAlpha(value: number): number {
  * ```
  */
 export class Color {
+  /**
+   * Red channel from 0 to 255.
+   * @default 0
+   */
   public red = 0
+  /**
+   * Green channel from 0 to 255.
+   * @default 0
+   */
   public green = 0
+  /**
+   * Blue channel from 0 to 255.
+   * @default 0
+   */
   public blue = 0
+  /**
+   * Opacity from 0 (transparent) to 1 (opaque).
+   * @default 1
+   */
   public alpha = 1
 
   /**
@@ -147,6 +180,7 @@ export class Color {
     const [red, green, blue] = normalizeHexString(hex.slice(1))
       .match(/.{2}/gu)
       ?.map(value => Number.parseInt(value, 16)) ?? [0, 0, 0]
+
     return new Color(red, green, blue)
   }
 
@@ -223,6 +257,7 @@ export class Color {
   toHexString(isUpperCase = true): string {
     const pad2 = createPadString({ length: 2, char: '0' })
     const hexString = `#${pad2(this.red.toString(16))}${pad2(this.green.toString(16))}${pad2(this.blue.toString(16))}`
+
     return isUpperCase ? hexString.toUpperCase() : hexString
   }
 
@@ -245,10 +280,10 @@ export class Color {
   }
 
   /**
-   * add alpha value to {@link Color}
+   * Copies the color with a new opacity.
    *
-   * @param alpha - alpha value
-   * @returns instance of {@link Color}
+   * @param alpha - Opacity from 0 to 1. Defaults to 1.
+   * @returns A new color with the same RGB channels.
    *
    * @example
    *
@@ -266,9 +301,10 @@ export class Color {
   }
 
   /**
-   * lighten the color by percentage
+   * Increases each RGB channel by a percentage of its full range.
    *
-   * @param percentage - percentage to lighten
+   * @param percentage - Percentage of 255, rounded to a whole channel step.
+   * @returns A new color with the original opacity.
    *
    * @example
    *
@@ -281,6 +317,7 @@ export class Color {
    */
   lighten(percentage = 0): Color {
     const amount = Math.round((percentage / 100) * 255)
+
     return new Color(
       Math.min(this.red + amount, 255),
       Math.min(this.green + amount, 255),
@@ -290,9 +327,10 @@ export class Color {
   }
 
   /**
-   * darken the color by percentage
+   * Decreases each RGB channel by a percentage of its full range.
    *
-   * @param percentage - percentage to darken
+   * @param percentage - Percentage of 255, rounded to a whole channel step.
+   * @returns A new color with the original opacity.
    *
    * @example
    *
@@ -305,6 +343,7 @@ export class Color {
    */
   darken(percentage = 0): Color {
     const amount = Math.round((percentage / 100) * 255)
+
     return new Color(
       Math.max(this.red - amount, 0),
       Math.max(this.green - amount, 0),

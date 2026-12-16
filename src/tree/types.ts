@@ -1,12 +1,29 @@
+/**
+ * How traversal handles a reference to an ancestor.
+ */
 export type TreeCycleStrategy = 'skip' | 'throw'
 
+/**
+ * Information about the current visit in a tree traversal.
+ */
 export interface TreeTraversalContext<Node> {
+  /**
+   * Node currently being visited.
+   */
   node: Node
+
+  /**
+   * Immediate parent, or null for a root.
+   */
   parent: Node | null
+
+  /**
+   * Number of edges from the root to this node.
+   */
   depth: number
 
   /**
-   * Index of the current node in its level, starting from 0.
+   * Zero-based index in the parent's child array or in the root array.
    */
   index: number
 
@@ -16,6 +33,9 @@ export interface TreeTraversalContext<Node> {
   path: Node[]
 }
 
+/**
+ * Settings for locating child nodes and handling cycles.
+ */
 export interface TreeTraversalOptions<
   Node,
   ChildrenKey extends keyof Node = keyof Node,

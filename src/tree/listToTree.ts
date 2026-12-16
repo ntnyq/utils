@@ -1,14 +1,29 @@
 import { buildFlatTree } from './buildFlatTree'
 import type { FlatTreeNode } from './buildFlatTree'
 
+/**
+ * Whether to promote every member of a parent cycle to a root or throw.
+ */
 export type ListToTreeCycleStrategy = 'root' | 'throw'
+
+/**
+ * Discard a node with a missing parent, make it a root, or throw.
+ */
 export type ListToTreeOrphanStrategy = 'discard' | 'root' | 'throw'
 
+/**
+ * A cloned list item with a generated child array, including an empty array
+ * for leaves.
+ */
 export type ListToTreeNode<
   Item extends object,
   ChildrenKey extends PropertyKey,
 > = FlatTreeNode<Item, ChildrenKey>
 
+/**
+ * Configures identifier selectors, root markers, and handling of orphans and
+ * cycles.
+ */
 export interface ListToTreeOptions<
   Item extends object,
   Identifier extends PropertyKey,
@@ -22,7 +37,7 @@ export interface ListToTreeOptions<
   childrenKey?: ChildrenKey
 
   /**
-   * Handling for circular parent relationships.
+   * Set to `root` to promote each member of a parent cycle to a root.
    *
    * @default 'throw'
    */
@@ -60,12 +75,14 @@ export interface ListToTreeOptions<
 /**
  * Builds a tree from a flat list without mutating source items.
  *
- * Items are cloned, source order is preserved, and custom identifier
- * selectors and child keys are supported.
+ * Clones preserve prototypes and own property descriptors except for the
+ * generated child key. Root and sibling order follows the input list.
  *
  * @param items - Flat source items.
  * @param options - Identifier, child-key, root, orphan, and cycle options.
  * @returns Built root nodes.
+ * @throws {TypeError} For invalid or duplicate identifiers, invalid policies,
+ * or cycles and missing parents configured to throw.
  *
  * @example
  *

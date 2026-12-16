@@ -1,15 +1,34 @@
+import type { AnyFn } from '../types'
+
+/**
+ * Controls cache key selection and eviction for {@link memoize}.
+ * @template Args - Arguments passed to the original function.
+ * @template Key - Key produced by the custom resolver.
+ */
 export interface MemoizeOptions<Args extends unknown[], Key> {
-  /** Resolves a cache key from arguments. */
+  /**
+   * Resolves a cache key from arguments. By default the cache compares both
+   * the receiver and arguments using `Object.is`.
+   */
   resolver?: (...args: Args) => Key
 
-  /** Maximum cache size. When exceeded, the oldest entry is evicted. */
+  /**
+   * Maximum cache size. When exceeded, the oldest entry is evicted. Supply a
+   * positive integer or omit the limit for an unbounded cache.
+   */
   maxSize?: number
 }
 
-export type MemoizedFunction<Fn extends (...args: any[]) => any> = ((
+/**
+ * A callable with access to its cached results and a method to clear them.
+ */
+export type MemoizedFunction<Fn extends AnyFn> = ((
   this: ThisParameterType<Fn>,
   ...args: Parameters<Fn>
 ) => ReturnType<Fn>) & {
+  /**
+   * Cached results indexed by resolver keys or opaque default keys.
+   */
   cache: Map<unknown, ReturnType<Fn>>
 
   /**
@@ -29,9 +48,21 @@ export type MemoizedFunction<Fn extends (...args: any[]) => any> = ((
   clear: () => void
 }
 
+/**
+ * Associates one receiver and argument list with an opaque cache key.
+ */
 interface DefaultCacheEntry {
+  /**
+   * Argument values in call order.
+   */
   args: readonly unknown[]
+  /**
+   * The `this` value used for the call.
+   */
   receiver: unknown
+  /**
+   * Object used as the key in the exposed cache.
+   */
   key: object
 }
 
@@ -39,30 +70,48 @@ interface DefaultCacheEntry {
  * Keeps argument identities in sync with mutations of the exposed cache.
  */
 class MemoizeCache<Value> extends Map<unknown, Value> {
+  /**
+   * Call identities retained while their keys remain cached.
+   */
   readonly #defaultEntries: DefaultCacheEntry[]
 
+  /**
+   * Shares the identity list used to look up default keys.
+   */
   constructor(entries: DefaultCacheEntry[]) {
     super()
     this.#defaultEntries = entries
   }
 
+  /**
+   * Releases all results and their corresponding call identities.
+   */
   override clear(): void {
     super.clear()
     this.#defaultEntries.length = 0
   }
 
+  /**
+   * Removes a cached result and releases its receiver and arguments.
+   */
   override delete(key: unknown): boolean {
     const isDeleted = super.delete(key)
     const entryIndex = this.#defaultEntries.findIndex(
       entry => entry.key === key,
     )
+
     if (entryIndex !== -1) {
       this.#defaultEntries.splice(entryIndex, 1)
     }
+
     return isDeleted
   }
 }
 
+/**
+ * Finds a key by comparing the receiver and each argument with `Object.is`.
+ * Returns `undefined` for a new call.
+ */
 function findDefaultKey(
   entries: readonly DefaultCacheEntry[],
   receiver: unknown,
@@ -82,6 +131,7 @@ function findDefaultKey(
  * @param func - Function to memoize.
  * @param options - Memoize options.
  * @returns Memoized function with cache helpers.
+ * @throws {RangeError} When a supplied `maxSize` is not a positive integer.
  *
  * @example
  *
@@ -93,7 +143,7 @@ function findDefaultKey(
  * console.log(createPoint(2, 3) === point) // => true
  * ```
  */
-export function memoize<Fn extends (...args: any[]) => any, Key = unknown>(
+export function memoize<Fn extends AnyFn, Key = unknown>(
   func: Fn,
   options: MemoizeOptions<Parameters<Fn>, Key> = {},
 ): MemoizedFunction<Fn> {
@@ -112,12 +162,15 @@ export function memoize<Fn extends (...args: any[]) => any, Key = unknown>(
   ) {
     let key: unknown
     let newEntry: DefaultCacheEntry | undefined
+
     if (resolver) {
       key = resolver(...args)
     } else {
       key = findDefaultKey(defaultEntries, this, args)
+
       if (key === undefined) {
         const newKey = {}
+
         key = newKey
         newEntry = { args: [...args], receiver: this, key: newKey }
       }
@@ -128,13 +181,16 @@ export function memoize<Fn extends (...args: any[]) => any, Key = unknown>(
     }
 
     const value = func.apply(this, args) as ReturnType<Fn>
+
     cache.set(key, value)
+
     if (newEntry) {
       defaultEntries.push(newEntry)
     }
 
     if (maxSize !== undefined && cache.size > maxSize) {
       const oldestKey = cache.keys().next().value
+
       cache.delete(oldestKey)
     }
 

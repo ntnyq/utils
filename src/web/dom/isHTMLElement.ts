@@ -29,7 +29,7 @@ export function isHTMLElement(value: unknown): value is HTMLElement {
     typeof value === 'object' &&
     value !== null &&
     'nodeType' in value &&
-    (value as Node).nodeType === Node.ELEMENT_NODE &&
+    value.nodeType === Node.ELEMENT_NODE &&
     value instanceof HTMLElement
   )
 }

@@ -107,7 +107,6 @@ describe(escapeStringRegexp, () => {
   })
 
   it('should escape hyphen', () => {
-    // oxlint-disable-next-line unicorn/no-hex-escape, unicorn/escape-case
     expect(escapeStringRegexp('a-b')).toBe(String.raw`a\x2db`)
   })
 
@@ -171,6 +170,7 @@ describe(countGraphemes, () => {
   it('should handle combining characters', () => {
     // e + combining accent
     const combinedChar = 'e\u0301'
+
     expect(countGraphemes(combinedChar)).toBeLessThanOrEqual(2)
   })
 })
@@ -222,6 +222,7 @@ describe(createPadString, () => {
 
   it('should pad string to specified length', () => {
     const pad = createPadString({ length: 5, char: '0' })
+
     expect(pad('1')).toBe('00001')
     expect(pad('12')).toBe('00012')
     expect(pad('123')).toBe('00123')
@@ -229,16 +230,19 @@ describe(createPadString, () => {
 
   it('should truncate string if longer than length', () => {
     const pad = createPadString({ length: 3, char: '0' })
+
     expect(pad('12345')).toBe('345')
   })
 
   it('should handle different pad characters', () => {
     const pad = createPadString({ length: 5, char: '*' })
+
     expect(pad('a')).toBe('****a')
   })
 
   it('should keep string as-is if equal to length', () => {
     const pad = createPadString({ length: 3, char: '0' })
+
     expect(pad('abc')).toBe('abc')
   })
 })
@@ -256,6 +260,7 @@ describe(randomString, () => {
 
   it('should use custom charset', () => {
     const result = randomString(10, 'ABC')
+
     expect(result).toHaveLength(10)
     expect(/^[ABC]+$/u.test(result)).toBeTruthy()
   })
@@ -275,11 +280,13 @@ describe(randomString, () => {
   it('should generate different strings', () => {
     const str1 = randomString(20)
     const str2 = randomString(20)
+
     expect(str1).not.toBe(str2)
   })
 
   it('should use default charset containing alphanumeric', () => {
     const result = randomString(100)
+
     expect(/[0-9a-z]/iu.test(result)).toBeTruthy()
   })
 
@@ -387,6 +394,7 @@ describe(unindent, () => {
   it('should include every tagged-template substitution', () => {
     const punctuation = '!'
     const subject = 'world'
+
     expect(unindent`
       hello ${subject}${punctuation}
       from ${'utils'}

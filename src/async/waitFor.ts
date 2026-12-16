@@ -1,18 +1,18 @@
 /**
- * Wait for a number of milliseconds
+ * Waits for a timer to expire.
  *
- * @param ms - millseconds to wait
- * @returns a promise that resolves after ms milliseconds
+ * @param ms - Delay in milliseconds.
+ * @returns A promise that resolves when the timer fires.
  *
  * @example
+ *
  * ```typescript
  * import { waitFor } from '@ntnyq/utils'
  * await waitFor(3e3)
- * // do somthing after 3 seconds
+ * // Execution resumes after about three seconds.
  * ```
  */
-
 export async function waitFor(ms: number): Promise<void> {
-  // oxlint-disable-next-line no-promise-executor-return, promise/avoid-new
+  // oxlint-disable-next-line no-promise-executor-return
   return new Promise<void>(resolve => setTimeout(resolve, ms))
 }

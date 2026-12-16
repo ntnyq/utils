@@ -9,11 +9,12 @@ import {
 } from '../src/web'
 import { loadImageDimensions } from '../src/web/image/loadImageDimensions'
 
-const originalDocument = globalThis.document
-const originalWindow = globalThis.window
-const originalImage = globalThis.Image
 const originalCreateObjectURL = URL.createObjectURL
 const originalRevokeObjectURL = URL.revokeObjectURL
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 class MockImage {
   static instances: MockImage[] = []
@@ -27,78 +28,82 @@ class MockImage {
   decoding: 'sync' | 'async' | 'auto' = 'auto'
   assignments: string[] = []
 
-  private _src = ''
-  private _crossOrigin: null | string = null
+  private sourceURL = ''
+  private originMode: null | string = null
 
   constructor() {
     MockImage.instances.push(this)
   }
 
   get src() {
-    return this._src
+    return this.sourceURL
   }
 
   set src(value: string) {
     this.assignments.push('src')
-    this._src = value
+    this.sourceURL = value
   }
 
   get crossOrigin() {
-    return this._crossOrigin
+    return this.originMode
   }
 
   set crossOrigin(value: null | string) {
     this.assignments.push('crossOrigin')
-    this._crossOrigin = value
+    this.originMode = value
   }
 }
 
 describe(isElementVisibleInViewport, () => {
-  afterEach(() => {
-    globalThis.window = originalWindow
-  })
-
   it('should detect visibility within viewport', () => {
     const element = {
-      getBoundingClientRect: () => ({
-        top: 10,
-        left: 10,
-        bottom: 50,
-        right: 50,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 10,
+          left: 10,
+          bottom: 50,
+          right: 50,
+        }
+      },
     } as unknown as HTMLElement
 
     const targetWindow = {
       innerWidth: 100,
       innerHeight: 100,
     } as unknown as Window
+
     expect(isElementVisibleInViewport(element, targetWindow)).toBeTruthy()
   })
 
   it('should detect element outside viewport', () => {
     const element = {
-      getBoundingClientRect: () => ({
-        top: -20,
-        left: -20,
-        bottom: -10,
-        right: -10,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: -20,
+          left: -20,
+          bottom: -10,
+          right: -10,
+        }
+      },
     } as unknown as HTMLElement
     const targetWindow = {
       innerWidth: 100,
       innerHeight: 100,
     } as unknown as Window
+
     expect(isElementVisibleInViewport(element, targetWindow)).toBeFalsy()
   })
 
   it('should detect an element that contains the viewport', () => {
     const element = {
-      getBoundingClientRect: () => ({
-        top: -10,
-        left: -10,
-        bottom: 110,
-        right: 110,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: -10,
+          left: -10,
+          bottom: 110,
+          right: 110,
+        }
+      },
     } as unknown as HTMLElement
     const targetWindow = {
       innerWidth: 100,
@@ -109,16 +114,17 @@ describe(isElementVisibleInViewport, () => {
   })
 
   it('should return false when no window is available', () => {
-    // @ts-expect-error testing non-browser environment
-    globalThis.window = undefined
+    vi.stubGlobal('window', undefined)
 
     const element = {
-      getBoundingClientRect: () => ({
-        top: 10,
-        left: 10,
-        bottom: 50,
-        right: 50,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 10,
+          left: 10,
+          bottom: 50,
+          right: 50,
+        }
+      },
     } as unknown as HTMLElement
 
     expect(isElementVisibleInViewport(element)).toBeFalsy()
@@ -126,25 +132,23 @@ describe(isElementVisibleInViewport, () => {
 })
 
 describe(scrollElementIntoView, () => {
-  afterEach(() => {
-    globalThis.document = originalDocument
-  })
-
   it('should scroll target element when parent is body', () => {
     const body = {
       scrollIntoView: vi.fn(),
     } as unknown as HTMLElement
-    // @ts-expect-error assign
-    globalThis.document = { body }
+
+    vi.stubGlobal('document', { body })
 
     const element = {
       scrollIntoView: vi.fn(),
-      getBoundingClientRect: () => ({
-        top: 0,
-        left: 0,
-        bottom: 20,
-        right: 20,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 0,
+          left: 0,
+          bottom: 20,
+          right: 20,
+        }
+      },
     } as unknown as HTMLElement
 
     scrollElementIntoView(element, { behavior: 'smooth' })
@@ -159,29 +163,33 @@ describe(scrollElementIntoView, () => {
     const body = {
       scrollIntoView: vi.fn(),
     } as unknown as HTMLElement
-    // @ts-expect-error assign
-    globalThis.document = { body }
+
+    vi.stubGlobal('document', { body })
 
     const parent = {
       scrollIntoView: vi.fn(),
       scrollWidth: 100,
       scrollHeight: 200,
-      getBoundingClientRect: () => ({
-        top: 0,
-        left: 0,
-        bottom: 100,
-        right: 100,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 0,
+          left: 0,
+          bottom: 100,
+          right: 100,
+        }
+      },
     } as unknown as HTMLElement
 
     const element = {
       scrollIntoView: vi.fn(),
-      getBoundingClientRect: () => ({
-        top: 150,
-        left: 10,
-        bottom: 170,
-        right: 30,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 150,
+          left: 10,
+          bottom: 170,
+          right: 30,
+        }
+      },
     } as unknown as HTMLElement
 
     scrollElementIntoView(element, { parent, block: 'nearest' })
@@ -192,27 +200,31 @@ describe(scrollElementIntoView, () => {
 
   it('should check horizontal and vertical bounds independently', () => {
     const body = {} as HTMLElement
-    // @ts-expect-error assign
-    globalThis.document = { body }
+
+    vi.stubGlobal('document', { body })
 
     const parent = {
       scrollWidth: 1000,
       scrollHeight: 2000,
-      getBoundingClientRect: () => ({
-        top: 0,
-        left: 0,
-        bottom: 100,
-        right: 100,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 0,
+          left: 0,
+          bottom: 100,
+          right: 100,
+        }
+      },
     } as unknown as HTMLElement
     const element = {
       scrollIntoView: vi.fn(),
-      getBoundingClientRect: () => ({
-        top: 10,
-        left: 150,
-        bottom: 30,
-        right: 170,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 10,
+          left: 150,
+          bottom: 30,
+          right: 170,
+        }
+      },
     } as unknown as HTMLElement
 
     scrollElementIntoView(element, { parent })
@@ -224,29 +236,33 @@ describe(scrollElementIntoView, () => {
     const body = {
       scrollIntoView: vi.fn(),
     } as unknown as HTMLElement
-    // @ts-expect-error assign
-    globalThis.document = { body }
+
+    vi.stubGlobal('document', { body })
 
     const parent = {
       scrollIntoView: vi.fn(),
       scrollWidth: 100,
       scrollHeight: 200,
-      getBoundingClientRect: () => ({
-        top: 0,
-        left: 0,
-        bottom: 100,
-        right: 100,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 0,
+          left: 0,
+          bottom: 100,
+          right: 100,
+        }
+      },
     } as unknown as HTMLElement
 
     const element = {
       scrollIntoView: vi.fn(),
-      getBoundingClientRect: () => ({
-        top: 10,
-        left: 10,
-        bottom: 30,
-        right: 30,
-      }),
+      getBoundingClientRect() {
+        return {
+          top: 10,
+          left: 10,
+          bottom: 30,
+          right: 30,
+        }
+      },
     } as unknown as HTMLElement
 
     scrollElementIntoView(element, { parent })
@@ -258,17 +274,17 @@ describe(scrollElementIntoView, () => {
 
 describe(openExternalURL, () => {
   beforeEach(() => {
-    // @ts-expect-error assign
-    globalThis.window = { open: vi.fn(() => ({ closed: false })) }
-  })
-
-  afterEach(() => {
-    globalThis.window = originalWindow
+    vi.stubGlobal('window', {
+      open: vi.fn(() => ({
+        closed: false,
+      })),
+    })
   })
 
   it('should open URL with default target', () => {
     const proxy = openExternalURL('https://example.com')
     const spy = window.open as ReturnType<typeof vi.fn>
+
     expect(spy).toHaveBeenCalledWith(
       new URL('https://example.com'),
       '_blank',
@@ -280,6 +296,7 @@ describe(openExternalURL, () => {
   it('should open URL with custom target', () => {
     openExternalURL('https://example.com', { target: '_self' })
     const spy = window.open as ReturnType<typeof vi.fn>
+
     expect(spy).toHaveBeenCalledWith(
       new URL('https://example.com'),
       '_self',
@@ -289,6 +306,7 @@ describe(openExternalURL, () => {
 
   it('should reject unsafe protocols unless explicitly allowed', () => {
     const unsafeURL = ['javascript', 'alert(1)'].join(':')
+
     expect(() => openExternalURL(unsafeURL)).toThrow(TypeError)
     expect(window.open).not.toHaveBeenCalled()
 
@@ -308,8 +326,7 @@ describe(loadImageDimensions, () => {
     MockImage.instances = []
     vi.useRealTimers()
 
-    // @ts-expect-error assign
-    globalThis.Image = MockImage
+    vi.stubGlobal('Image', MockImage)
 
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
@@ -325,8 +342,6 @@ describe(loadImageDimensions, () => {
   })
 
   afterEach(() => {
-    globalThis.Image = originalImage
-
     Object.defineProperty(URL, 'createObjectURL', {
       configurable: true,
       writable: true,
@@ -400,6 +415,7 @@ describe(loadImageDimensions, () => {
     expect(MockImage.instances).toHaveLength(1)
 
     const instance = MockImage.instances[0]!
+
     instance.naturalWidth = 300
     instance.naturalHeight = 200
     instance.onload?.()
@@ -498,6 +514,7 @@ describe(loadImageDimensions, () => {
   it('should evict rejected promises so the source can be retried', async () => {
     const source = 'https://example.com/retry.png?token=secret'
     const first = loadImageDimensions(source)
+
     MockImage.instances[0]!.onerror?.()
 
     await expect(first).rejects.toThrow(
@@ -506,6 +523,7 @@ describe(loadImageDimensions, () => {
     expect(MockImage.instances).toHaveLength(1)
 
     const second = loadImageDimensions(source)
+
     expect(MockImage.instances).toHaveLength(2)
     MockImage.instances[1]!.naturalWidth = 30
     MockImage.instances[1]!.naturalHeight = 40
@@ -532,24 +550,25 @@ describe(loadImageDimensions, () => {
 
 describe('animation frame helpers', () => {
   it('should use window in browser-like env', () => {
-    const win: any = {
-      requestAnimationFrame: vi.fn(cb => {
-        // eslint-disable-next-line @typescript-eslint/no-unsafe-call
-        cb(0 as any)
+    const win = {
+      requestAnimationFrame: vi.fn((cb: FrameRequestCallback) => {
+        cb(0)
+
         return 1
       }),
       cancelAnimationFrame: vi.fn(),
     }
-    const doc: any = {}
+    const doc = {}
+
     vi.stubGlobal('window', win)
     vi.stubGlobal('document', doc)
     vi.stubGlobal('self', win)
 
     expect(getGlobalRoot()).toBe(win)
     const id = requestFrame(() => {})
+
     expect(id).toBe(1)
     cancelFrame(id)
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     expect(win.cancelAnimationFrame).toHaveBeenCalledWith(1)
   })
 })

@@ -2,14 +2,26 @@
 
 import { isString } from '../../predicate'
 
+/**
+ * Natural image dimensions reported by the browser in CSS pixels.
+ */
 export interface ImageSize {
+  /**
+   * Intrinsic image width in CSS pixels.
+   */
   width: number
+  /**
+   * Intrinsic image height in CSS pixels.
+   */
   height: number
 }
 
+/**
+ * Controls image loading, decoding, and reuse of earlier requests.
+ */
 export interface LoadImageDimensionsOptions {
   /**
-   * Timeout in milliseconds to wait for the image to load.
+   * Positive, finite timeout in milliseconds for loading the image.
    *
    * @default 30000
    */
@@ -27,20 +39,45 @@ export interface LoadImageDimensionsOptions {
    */
   crossOrigin?: 'anonymous' | 'use-credentials' | null
   /**
-   * Whether to reuse successful loads. Disabled HTTP(S) and relative URL loads
-   * receive a unique cache-busting query parameter; other schemes are preserved.
+   * Reuse pending and successful loads with matching options. When disabled,
+   * HTTP(S) and relative URLs receive a unique query parameter. Other URL
+   * schemes are preserved.
    *
    * @default true
    */
   cache?: boolean
 }
 
+/**
+ * Maximum number of loading option combinations retained per Blob.
+ */
 const MAX_BLOB_OPTION_CACHE_SIZE = 10
+
+/**
+ * Maximum number of URL and loading option combinations retained across
+ * requests.
+ */
 const MAX_STRING_CACHE_SIZE = 100
+
+/**
+ * Pending and successful URL loads ordered by most recent use, oldest first.
+ */
 const stringCache = new Map<string, Promise<ImageSize>>()
+
+/**
+ * Loads grouped by Blob identity without keeping the Blob alive solely for
+ * caching.
+ */
 const blobCache = new WeakMap<Blob, Map<string, Promise<ImageSize>>>()
+
+/**
+ * Distinguishes uncached requests started in the same millisecond.
+ */
 let cacheBustCounter = 0
 
+/**
+ * Separates requests by timeout, decoding preference, and cross-origin mode.
+ */
 function createOptionsKey(
   timeout: number,
   decoding: NonNullable<LoadImageDimensionsOptions['decoding']>,
@@ -49,13 +86,21 @@ function createOptionsKey(
   return `${timeout}:${decoding}:${crossOrigin ?? 'none'}`
 }
 
+/**
+ * Combines the loading options and original URL for cache lookup.
+ */
 function createStringCacheKey(source: string, optionsKey: string): string {
   return `${optionsKey}:${source}`
 }
 
+/**
+ * Adds a unique query parameter before the fragment of HTTP(S) and relative
+ * URLs, leaving other schemes unchanged.
+ */
 function addCacheBuster(source: string): string {
   const scheme = source.match(/^[a-z][a-z\d+.-]*:/iu)?.[0]
-  if (scheme && !/^https?:$/iu.test(scheme)) {
+
+  if (scheme !== undefined && !/^https?:$/iu.test(scheme)) {
     return source
   }
 
@@ -63,24 +108,34 @@ function addCacheBuster(source: string): string {
   const beforeHash = hashIndex === -1 ? source : source.slice(0, hashIndex)
   const hash = hashIndex === -1 ? '' : source.slice(hashIndex)
   const separator = beforeHash.includes('?') ? '&' : '?'
+
   cacheBustCounter++
+
   return `${beforeHash}${separator}__ntnyq_cache_bust=${Date.now()}-${cacheBustCounter}${hash}`
 }
 
+/**
+ * Omits the URL query and fragment from load errors.
+ */
 function redactSource(source: string): string {
   return source.split(/[?#]/u, 1)[0] ?? source
 }
 
+/**
+ * Caches a URL load, evicts the least recently used entry at capacity, and
+ * removes failed loads without deleting newer retries.
+ */
 function cacheStringPromise(key: string, promise: Promise<ImageSize>): void {
   stringCache.set(key, promise)
+
   if (stringCache.size > MAX_STRING_CACHE_SIZE) {
     const oldestKey = stringCache.keys().next().value
+
     if (oldestKey !== undefined) {
       stringCache.delete(oldestKey)
     }
   }
 
-  // oxlint-disable-next-line promise/prefer-await-to-then
   promise.catch(() => {
     if (stringCache.get(key) === promise) {
       stringCache.delete(key)
@@ -88,23 +143,28 @@ function cacheStringPromise(key: string, promise: Promise<ImageSize>): void {
   })
 }
 
+/**
+ * Caches a load by Blob identity and options, evicting the earliest inserted
+ * option set when the limit is exceeded.
+ */
 function cacheBlobPromise(
   source: Blob,
   key: string,
   promise: Promise<ImageSize>,
 ): void {
   const entries = blobCache.get(source) ?? new Map<string, Promise<ImageSize>>()
+
   entries.set(key, promise)
   blobCache.set(source, entries)
 
   if (entries.size > MAX_BLOB_OPTION_CACHE_SIZE) {
     const oldestKey = entries.keys().next().value
+
     if (oldestKey !== undefined) {
       entries.delete(oldestKey)
     }
   }
 
-  // oxlint-disable-next-line promise/prefer-await-to-then
   promise.catch(() => {
     if (entries.get(key) === promise) {
       entries.delete(key)
@@ -112,12 +172,30 @@ function cacheBlobPromise(
   })
 }
 
+/**
+ * Resolved settings for one image load after cache lookup.
+ */
 interface LoadImageOptions {
+  /**
+   * Positive, finite timeout in milliseconds.
+   */
   timeout: number
+  /**
+   * Decoding hint assigned before loading.
+   */
   decoding: NonNullable<LoadImageDimensionsOptions['decoding']>
+  /**
+   * Cross-origin request mode, or null to omit the attribute.
+   */
   crossOrigin: Exclude<LoadImageDimensionsOptions['crossOrigin'], undefined>
 }
 
+/**
+ * Resolves the natural dimensions and releases event handlers, the timer, and
+ * any temporary object URL when the load settles.
+ * @param displaySource - Source label used in error messages.
+ * @param isObjectURL - Whether this load owns a temporary URL to revoke.
+ */
 function loadImage(
   source: string,
   displaySource: string,
@@ -136,6 +214,7 @@ function loadImage(
       image.onerror = null
       image.onabort = null
       image.src = ''
+
       if (isObjectURL) {
         URL.revokeObjectURL(source)
       }
@@ -145,6 +224,7 @@ function loadImage(
       if (isSettled) {
         return
       }
+
       isSettled = true
       cleanup()
       callback()
@@ -165,6 +245,7 @@ function loadImage(
         width: image.naturalWidth,
         height: image.naturalHeight,
       }
+
       settle(() => resolve(size))
     }
     image.onerror = () => {
@@ -184,7 +265,8 @@ function loadImage(
  * Loads an image source and resolves its natural dimensions.
  * @param source - The image URL, Blob, or File to load.
  * @param options - Loading and cache options.
- * @returns A promise that resolves with the image's natural dimensions.
+ * @returns The image's natural dimensions in CSS pixels. The promise rejects
+ * on an invalid timeout, load failure, abort, or timeout.
  *
  * @example
  *
@@ -217,9 +299,11 @@ export async function loadImageDimensions(
   if (isString(source)) {
     const key = createStringCacheKey(source, optionsKey)
     const cached = cache ? stringCache.get(key) : undefined
+
     if (cached) {
       stringCache.delete(key)
       stringCache.set(key, cached)
+
       return cached
     }
 
@@ -229,13 +313,16 @@ export async function loadImageDimensions(
       decoding,
       crossOrigin,
     })
+
     if (cache) {
       cacheStringPromise(key, promise)
     }
+
     return promise
   }
 
   const cached = cache ? blobCache.get(source)?.get(optionsKey) : undefined
+
   if (cached) {
     return cached
   }
@@ -246,8 +333,10 @@ export async function loadImageDimensions(
     decoding,
     crossOrigin,
   })
+
   if (cache) {
     cacheBlobPromise(source, optionsKey, promise)
   }
+
   return promise
 }

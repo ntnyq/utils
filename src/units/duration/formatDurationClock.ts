@@ -1,3 +1,6 @@
+/**
+ * Selects the largest time unit shown by {@link formatDurationClock}.
+ */
 export interface FormatDurationClockOptions {
   /**
    * Displays cumulative hours or cumulative minutes.
@@ -15,6 +18,7 @@ export interface FormatDurationClockOptions {
  * @returns An `HH:mm:ss` or cumulative `mm:ss` string.
  *
  * @example
+ *
  * ```typescript
  * import { formatDurationClock } from '@ntnyq/utils'
  *
@@ -32,6 +36,8 @@ export function formatDurationClock(
   const minutes = wholeSeconds / 60n
   const parts =
     options.mode === 'totalMinutes' ? [minutes] : [minutes / 60n, minutes % 60n]
+
   parts.push(wholeSeconds % 60n)
+
   return parts.map(value => value.toString().padStart(2, '0')).join(':')
 }

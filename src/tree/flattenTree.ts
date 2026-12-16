@@ -1,51 +1,57 @@
 import { traverseTree } from './traverseTree'
 import type { TreeTraversalContext } from './types'
 
-// Preserve the public interface while sharing traversal fields.
-// oxlint-disable-next-line typescript/no-empty-interface
+/**
+ * Location and path of the node passed to the flattening callback.
+ */
 export interface FlattenTreeContext<T> extends TreeTraversalContext<T> {}
 
+/**
+ * Controls which child property to traverse and how to produce each output
+ * value.
+ */
 export interface FlattenTreeOptions<
   T extends Record<PropertyKey, any>,
   K extends keyof T,
 > {
   /**
-   * children key, maybe `children`, `nodes`, `items` or other name
+   * Property containing each node's children.
    *
    * @default `children`
    */
   childrenKey?: K
 
   /**
-   * whether to include the current node in the result
+   * Include visited nodes in the result. When false, traversal continues
+   * without calling `map` and the result is empty.
    * @default true
    */
   includeSelf?: boolean
 
   /**
-   * map function, return value will be used as the result of the current node, if not provided, the current node will be used as the result
+   * Produces one output value per included node. Omit to retain original nodes.
    */
   map?: (ctx: FlattenTreeContext<T>) => unknown
 }
 
 /**
- * Flatten tree nodes into a one-dimensional array with depth-first pre-order traversal.
+ * Flattens a tree in depth-first preorder.
  *
  * If `options.map` is not provided, original nodes are returned.
  *
  * @param roots - Root nodes of the tree.
  * @param options - Flatten options.
  * @returns Flattened nodes.
+ *
  * @example
  *
  * ```typescript
  * import { flattenTree } from '@ntnyq/utils'
  *
  * const tree = [{ id: 1, children: [{ id: 2, children: [] }] }]
- * const result = flattenTree(tree)
- * console.log(result.map(item => item.id)) // => [1, 2]
+ * const result = flattenTree(tree, { map: ({ node }) => node.id })
+ * console.log(result) // => [1, 2]
  * ```
- *
  */
 export function flattenTree<T extends Record<PropertyKey, any>, R>(
   roots: readonly T[],
@@ -74,10 +80,10 @@ export function flattenTree<T extends Record<PropertyKey, any>>(
 export function flattenTree<T extends Record<PropertyKey, any>>(
   roots: readonly T[],
   options: FlattenTreeOptions<T, keyof T> = {},
-): any[] {
+): unknown[] {
   const { childrenKey = 'children', includeSelf = true, map } = options
 
-  const out: any[] = []
+  const out: unknown[] = []
 
   traverseTree(
     roots,
@@ -85,6 +91,7 @@ export function flattenTree<T extends Record<PropertyKey, any>>(
       if (includeSelf) {
         out.push(map ? map(context) : context.node)
       }
+
       return 'continue'
     },
     {

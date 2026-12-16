@@ -1,5 +1,8 @@
 import { removeFileExtension } from './extension'
 
+/**
+ * Controls whether {@link getFileName} keeps the final extension.
+ */
 export interface GetFileNameOptions {
   /**
    * Whether to include the file extension in the result.

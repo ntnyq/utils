@@ -67,6 +67,11 @@ describe(toChineseNumber, () => {
 })
 
 describe(randomInteger, () => {
+  it('should reject null as an explicit upper bound', () => {
+    // @ts-expect-error JavaScript callers can supply null instead of a number.
+    expect(() => randomInteger(1, null)).toThrow(RangeError)
+  })
+
   it('should reject integer bounds and spans outside safe precision', () => {
     expect(() => randomInteger(-Number.MAX_VALUE, Number.MAX_VALUE)).toThrow(
       RangeError,
@@ -114,6 +119,7 @@ describe(randomInteger, () => {
     // Generate many results to test probability
     for (let i = 0; i < 1000; i++) {
       const result = randomInteger(min, max, { includeMax: true })
+
       results.add(result)
       expect(result).toBeGreaterThanOrEqual(min)
       expect(result).toBeLessThanOrEqual(max)
@@ -133,6 +139,7 @@ describe(randomInteger, () => {
     // Generate many results to test probability
     for (let i = 0; i < 1000; i++) {
       const result = randomInteger(min, max, { includeMax: false })
+
       results.add(result)
       expect(result).toBeGreaterThanOrEqual(min)
       expect(result).toBeLessThan(max)
@@ -170,10 +177,12 @@ describe(randomInteger, () => {
 
   it('should handle zero as min or max', () => {
     const result1 = randomInteger(0, 5)
+
     expect(result1).toBeGreaterThanOrEqual(0)
     expect(result1).toBeLessThanOrEqual(5)
 
     const result2 = randomInteger(-5, 0)
+
     expect(result2).toBeGreaterThanOrEqual(-5)
     expect(result2).toBeLessThanOrEqual(0)
   })
@@ -218,6 +227,11 @@ describe(randomNumber, () => {
     vi.restoreAllMocks()
   })
 
+  it('should reject null as an explicit upper bound', () => {
+    // @ts-expect-error JavaScript callers can supply null instead of a number.
+    expect(() => randomNumber(1, null)).toThrow(RangeError)
+  })
+
   it('should default to a range between zero and one', () => {
     vi.spyOn(Math, 'random').mockReturnValue(0.25)
 
@@ -242,10 +256,12 @@ describe(randomNumber, () => {
 
   it('should include the lower bound and approach the upper bound', () => {
     const random = vi.spyOn(Math, 'random')
+
     random.mockReturnValueOnce(0).mockReturnValueOnce(1 - Number.EPSILON)
 
     expect(randomNumber(2, 4)).toBe(2)
     const result = randomNumber(2, 4)
+
     expect(result).toBeGreaterThan(3.9)
     expect(result).toBeLessThan(4)
   })
@@ -347,6 +363,7 @@ describe(toInteger, () => {
 
   it('should apply error handling when numeric conversion throws', () => {
     const symbol = Symbol('value')
+
     expect(toInteger(symbol)).toBe(0)
     expect(toInteger(symbol, { onError: 'returnOriginal' })).toBe(symbol)
     expect(() => toInteger(symbol, { onError: 'throwError' })).toThrow(

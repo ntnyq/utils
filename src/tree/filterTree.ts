@@ -3,6 +3,9 @@ import type { TreePredicate } from './findTree'
 import { foldTree, TREE_FOLD_SKIP } from './traverseTree'
 import type { TreeTraversalOptions } from './types'
 
+/**
+ * Controls child traversal and whether a match retains its entire subtree.
+ */
 export interface FilterTreeOptions<
   Node,
   ChildrenKey extends keyof Node = keyof Node,
@@ -17,8 +20,17 @@ export interface FilterTreeOptions<
   includeDescendants?: boolean
 }
 
+/**
+ * Selection state carried from a node to its descendants.
+ */
 interface FilterTreeState {
+  /**
+   * Keep all descendants without testing them individually.
+   */
   includeAll: boolean
+  /**
+   * Whether this node matched directly or was included by an ancestor.
+   */
   isMatch: boolean
 }
 
@@ -62,23 +74,26 @@ export function filterTree<
   return foldTree(
     roots,
     {
-      enter: (context, parentState) => {
+      enter(context, parentState) {
         const isMatch = parentState.includeAll || predicate(context)
+
         return {
           includeAll: parentState.includeAll || (isMatch && includeDescendants),
           isMatch,
         }
       },
-      leave: (context, filteredChildren, state) => {
+      leave(context, filteredChildren, state) {
         if (!state.isMatch && filteredChildren.length === 0) {
           return TREE_FOLD_SKIP
         }
 
         const sourceChildren = Reflect.get(context.node, childrenKey)
         const clonedNode = { ...context.node }
+
         if (Array.isArray(sourceChildren)) {
           defineTreeChildren(clonedNode, childrenKey, filteredChildren)
         }
+
         return clonedNode
       },
     },

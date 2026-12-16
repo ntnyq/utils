@@ -17,6 +17,7 @@ export function hasOwn<T>(object: T, key: PropertyKey): boolean {
   if (object === null || object === undefined) {
     return false
   }
+
   // oxlint-disable-next-line prefer-object-has-own
   return Object.prototype.hasOwnProperty.call(object, key)
 }

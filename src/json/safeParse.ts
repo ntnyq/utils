@@ -1,11 +1,18 @@
 import type { JsonValue } from '../types'
 
+/**
+ * Transforms parsed values from the innermost properties up to the root,
+ * whose key is the empty string.
+ */
 export type SafeParseReviver = (
   this: unknown,
   key: string,
   value: unknown,
 ) => unknown
 
+/**
+ * Optional value transformation for {@link safeParse}.
+ */
 export interface SafeParseOptions {
   /**
    * Transforms parsed values using the same traversal semantics as
@@ -14,16 +21,38 @@ export interface SafeParseOptions {
   reviver?: SafeParseReviver | undefined
 }
 
+/**
+ * Result of parsing and applying any supplied reviver successfully.
+ */
 export interface SafeParseSuccess<Value> {
+  /**
+   * Indicates that the parsed value is available.
+   */
   success: true
+  /**
+   * Root value after any reviver transformations.
+   */
   value: Value
 }
 
+/**
+ * Failure captured while parsing JSON or applying the reviver.
+ */
 export interface SafeParseFailure {
+  /**
+   * Original value thrown by the JSON parser or reviver.
+   */
   error: unknown
+  /**
+   * Indicates that parsing or the reviver failed.
+   */
   success: false
 }
 
+/**
+ * Result discriminated by `success`. A reviver can change the root value to a
+ * non-JSON type.
+ */
 export type SafeParseResult<Value = JsonValue> =
   | SafeParseFailure
   | SafeParseSuccess<Value>
@@ -43,14 +72,14 @@ export type SafeParseResult<Value = JsonValue> =
  *
  * const result = safeParse('{"name":"Alice"}')
  * if (result.success) {
- *   console.log(result.value)
+ *   console.log(result.value) // => { name: 'Alice' }
  * }
  * ```
  */
 export function safeParse(
   input: string,
   options?: { reviver?: undefined },
-): SafeParseResult<JsonValue>
+): SafeParseResult
 
 export function safeParse(
   input: string,
@@ -60,7 +89,7 @@ export function safeParse(
 export function safeParse(
   input: string,
   options: SafeParseOptions = {},
-): SafeParseResult<any> {
+): SafeParseResult<unknown> {
   try {
     return {
       success: true,

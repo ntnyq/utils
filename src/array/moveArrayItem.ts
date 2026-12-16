@@ -1,9 +1,14 @@
+/**
+ * Resolves negative offsets from the end and rejects unsafe or out-of-bounds
+ * indexes.
+ */
 function normalizeArrayIndex(index: number, length: number): number {
   if (!Number.isSafeInteger(index)) {
     throw new RangeError('Array index must be a safe integer')
   }
 
   const normalizedIndex = index < 0 ? length + index : index
+
   if (normalizedIndex < 0 || normalizedIndex >= length) {
     throw new RangeError(`Array index ${index} is out of bounds`)
   }
@@ -20,6 +25,7 @@ function normalizeArrayIndex(index: number, length: number): number {
  * @param from - Index of the item to move.
  * @param to - Target index.
  * @returns A new array with the item moved.
+ * @throws {RangeError} If either index is unsafe or outside the array.
  *
  * @example
  *

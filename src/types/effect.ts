@@ -1,7 +1,7 @@
 import type { Prettify } from './base'
 
 /**
- * Overwrite some keys or append new keys
+ * Replaces properties of `T` with those of `U` and adds new keys from `U`.
  *
  * @example
  *
@@ -19,7 +19,8 @@ import type { Prettify } from './base'
 export type Overwrite<T, U> = Prettify<Omit<T, keyof U> & U>
 
 /**
- * Overwrite some keys or append new keys, but only if the keys in U are already present in T
+ * Replaces existing properties of `T` with those of `U`. Yields `never` if
+ * `U` introduces any new key.
  *
  * @example
  *
@@ -40,7 +41,8 @@ export type StrictOverwrite<T, U> =
     : never
 
 /**
- * Exclude some keys
+ * Marks keys unique to `T` as optional `never` properties so they can be
+ * excluded from the other branch of {@link Exclusive}.
  *
  * @example
  *
@@ -52,13 +54,13 @@ export type StrictOverwrite<T, U> =
  *
  * type C = Without<A, B>
  *
- * // C is { a: string }
+ * // C is { a?: never }
  * ```
  */
 export type Without<T, U> = { [P in Exclude<keyof T, keyof U>]?: never }
 
 /**
- * Exclusive or
+ * Accepts either object shape while excluding keys unique to the other.
  *
  * @example
  *

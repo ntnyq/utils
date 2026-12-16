@@ -1,5 +1,9 @@
 import type { Nullable } from '../types'
 
+/**
+ * Preserves arrays and tuples, maps nullish inputs to an empty tuple, and
+ * wraps other values in an array.
+ */
 export type ToArrayResult<Value> = Value extends null | undefined
   ? []
   : Value extends readonly unknown[]
@@ -15,6 +19,7 @@ export type ToArrayResult<Value> = Value extends null | undefined
  *
  * @param array - The value to convert.
  * @returns The normalized array.
+ *
  * @example
  *
  * ```typescript
@@ -23,7 +28,6 @@ export type ToArrayResult<Value> = Value extends null | undefined
  * const result = toArray('hello')
  * console.log(result) // => ['hello']
  * ```
- *
  */
 export function toArray<Value>(array: Value): ToArrayResult<Value>
 

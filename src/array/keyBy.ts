@@ -59,6 +59,7 @@ export function keyBy<T>(
 
     const propertyKey =
       typeof entryKey === 'number' ? String(entryKey) : entryKey
+
     entries.set(propertyKey, item)
   })
 

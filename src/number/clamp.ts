@@ -1,9 +1,10 @@
 /**
- * Clamps a number between a minimum and maximum value
- * @param value - the value to clamp within the given range
- * @param min - the minimum value to clamp
- * @param max - the maximum value to clamp
- * @returns the new value
+ * Clamps a number to an inclusive range, swapping reversed bounds.
+ * @param value - Number to constrain.
+ * @param min - Lower bound. Defaults to negative infinity.
+ * @param max - Upper bound. Defaults to positive infinity.
+ * @returns The input within range, otherwise the nearest endpoint.
+ *
  * @example
  *
  * ```typescript
@@ -12,7 +13,6 @@
  * const result = clamp(15, 0, 10)
  * console.log(result) // => 10
  * ```
- *
  */
 export function clamp(
   value: number,
@@ -20,5 +20,6 @@ export function clamp(
   max: number = Number.POSITIVE_INFINITY,
 ): number {
   const [low, high] = [Math.min(min, max), Math.max(min, max)]
+
   return Math.min(Math.max(value, low), high)
 }

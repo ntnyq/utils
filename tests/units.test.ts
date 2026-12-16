@@ -198,6 +198,7 @@ describe('time unit conversion', () => {
       [3_661.9, '01:01:01', '61:01'],
       [90_061, '25:01:01', '1501:01'],
       [360_002, '100:00:02', '6000:02'],
+      [Number.MAX_SAFE_INTEGER, '2501999792983:36:31', '150119987579016:31'],
     ] as const)(
       'should format %s elapsed seconds',
       (seconds, clock, minutes) => {

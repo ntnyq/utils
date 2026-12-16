@@ -13,7 +13,7 @@ export interface FormatDurationClockOptions {
  * Formats elapsed seconds as a clock, with cumulative hours or minutes.
  * Fractional seconds are rounded down. Negative and non-finite inputs use zero.
  *
- * @param seconds - Elapsed time in seconds.
+ * @param seconds - Elapsed time in seconds. Values above Number.MAX_SAFE_INTEGER may lose precision.
  * @param options - Clock display mode.
  * @returns An `HH:mm:ss` or cumulative `mm:ss` string.
  *
@@ -30,14 +30,15 @@ export function formatDurationClock(
   seconds: number,
   options: FormatDurationClockOptions = {},
 ): string {
-  const wholeSeconds = BigInt(
-    Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0,
-  )
-  const minutes = wholeSeconds / 60n
+  const wholeSeconds = Number.isFinite(seconds)
+    ? Math.max(0, Math.floor(seconds))
+    : 0
+  const minutes = Math.floor(wholeSeconds / 60)
+  const remainingSeconds = wholeSeconds % 60
   const parts =
-    options.mode === 'totalMinutes' ? [minutes] : [minutes / 60n, minutes % 60n]
-
-  parts.push(wholeSeconds % 60n)
+    options.mode === 'totalMinutes'
+      ? [minutes, remainingSeconds]
+      : [Math.floor(minutes / 60), minutes % 60, remainingSeconds]
 
   return parts.map(value => value.toString().padStart(2, '0')).join(':')
 }

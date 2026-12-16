@@ -65,7 +65,8 @@ convertTimeUnit(2, 'HOUR', 'MINUTE') // => 120
 `HH:mm:ss`. Hours accumulate across days. Set `FormatDurationClockOptions.mode`
 to `'totalMinutes'` to show cumulative minutes and seconds instead. Both modes
 use at least two digits per field, round fractional seconds down, and treat
-negative or non-finite durations as zero.
+negative or non-finite durations as zero. For exact results, keep the number
+of whole seconds within `Number.MAX_SAFE_INTEGER`.
 
 ```ts
 import { formatDurationClock } from '@ntnyq/utils'

@@ -51,7 +51,14 @@ console.log(calculate(3)) // => 8
 ## memoize
 
 Memoizes a function with optional custom key resolver and cache size limit.
-Synchronous failures are not cached and do not retain argument identities;
+By default, the cache indexes `this` and each argument in order using
+`Object.is` semantics. Repeated `NaN` values match, and `0` and `-0` use
+separate entries. Lookup cost scales with the number of arguments.
+
+A custom `resolver` supplies a single `Map` key. It receives only the arguments,
+and `Map` treats `0` and `-0` as the same key.
+
+If the function throws synchronously, the cache releases the arguments and
 later calls can retry. Returned promises are cached as values.
 
 ### Parameters

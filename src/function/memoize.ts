@@ -48,39 +48,61 @@ export type MemoizedFunction<Fn extends AnyFn> = ((
   clear: () => void
 }
 
+// Map treats both zeros as one key. Use a private symbol to distinguish -0.
+const NEGATIVE_ZERO = Symbol('negative zero')
+
 /**
- * Associates one receiver and argument list with an opaque cache key.
+ * Each path starts with the receiver and continues with one edge per argument.
+ * A node can hold a result key and also be a prefix of longer calls.
  */
-interface DefaultCacheEntry {
-  /**
-   * Argument values in call order.
-   */
-  args: readonly unknown[]
-  /**
-   * The `this` value used for the call.
-   */
-  receiver: unknown
-  /**
-   * Object used as the key in the exposed cache.
-   */
-  key: object
+interface CacheNode {
+  children?: Map<unknown, CacheNode>
+  key?: object
+  parent?: CacheNode
+  part?: unknown
 }
 
 /**
  * Keeps argument identities in sync with mutations of the exposed cache.
  */
 class MemoizeCache<Value> extends Map<unknown, Value> {
-  /**
-   * Call identities retained while their keys remain cached.
-   */
-  readonly #defaultEntries: DefaultCacheEntry[]
+  readonly #root: CacheNode = {}
+  readonly #nodes = new Map<unknown, CacheNode>()
 
   /**
-   * Shares the identity list used to look up default keys.
+   * Create missing paths only after the original function returns successfully.
    */
-  constructor(entries: DefaultCacheEntry[]) {
-    super()
-    this.#defaultEntries = entries
+  defaultKey(
+    receiver: unknown,
+    args: readonly unknown[],
+    create = false,
+  ): object | undefined {
+    let node = this.#root
+
+    for (let index = -1; index < args.length; index++) {
+      const value = index === -1 ? receiver : args[index]
+      const part = Object.is(value, -0) ? NEGATIVE_ZERO : value
+      let child = node.children?.get(part)
+
+      if (!child) {
+        if (!create) {
+          return undefined
+        }
+
+        child = { parent: node, part }
+        node.children ??= new Map()
+        node.children.set(part, child)
+      }
+
+      node = child
+    }
+
+    if (create && !node.key) {
+      node.key = {}
+      this.#nodes.set(node.key, node)
+    }
+
+    return node.key
   }
 
   /**
@@ -88,41 +110,31 @@ class MemoizeCache<Value> extends Map<unknown, Value> {
    */
   override clear(): void {
     super.clear()
-    this.#defaultEntries.length = 0
+    this.#root.children?.clear()
+    this.#nodes.clear()
   }
 
   /**
-   * Removes a cached result and releases its receiver and arguments.
+   * Prune the path up to the first shared prefix or shorter cached call.
    */
   override delete(key: unknown): boolean {
     const isDeleted = super.delete(key)
-    const entryIndex = this.#defaultEntries.findIndex(
-      entry => entry.key === key,
-    )
+    let node = this.#nodes.get(key)
 
-    if (entryIndex !== -1) {
-      this.#defaultEntries.splice(entryIndex, 1)
+    if (!node) {
+      return isDeleted
+    }
+
+    this.#nodes.delete(key)
+    delete node.key
+
+    while (node.parent && !node.key && (node.children?.size ?? 0) === 0) {
+      node.parent.children?.delete(node.part)
+      node = node.parent
     }
 
     return isDeleted
   }
-}
-
-/**
- * Finds a key by comparing the receiver and each argument with `Object.is`.
- * Returns `undefined` for a new call.
- */
-function findDefaultKey(
-  entries: readonly DefaultCacheEntry[],
-  receiver: unknown,
-  args: readonly unknown[],
-): object | undefined {
-  return entries.find(
-    entry =>
-      Object.is(entry.receiver, receiver) &&
-      entry.args.length === args.length &&
-      entry.args.every((arg, index) => Object.is(arg, args[index])),
-  )?.key
 }
 
 /**
@@ -153,40 +165,21 @@ export function memoize<Fn extends AnyFn, Key = unknown>(
     throw new RangeError('Memoize maxSize must be a positive integer')
   }
 
-  const defaultEntries: DefaultCacheEntry[] = []
-  const cache = new MemoizeCache<ReturnType<Fn>>(defaultEntries)
+  const cache = new MemoizeCache<ReturnType<Fn>>()
 
   const memoized = function memoizedFn(
     this: ThisParameterType<Fn>,
     ...args: Parameters<Fn>
   ) {
-    let key: unknown
-    let newEntry: DefaultCacheEntry | undefined
+    const key = resolver ? resolver(...args) : cache.defaultKey(this, args)
 
-    if (resolver) {
-      key = resolver(...args)
-    } else {
-      key = findDefaultKey(defaultEntries, this, args)
-
-      if (key === undefined) {
-        const newKey = {}
-
-        key = newKey
-        newEntry = { args: [...args], receiver: this, key: newKey }
-      }
-    }
-
-    if (cache.has(key)) {
+    if (resolver ? cache.has(key) : key !== undefined) {
       return cache.get(key) as ReturnType<Fn>
     }
 
     const value = func.apply(this, args) as ReturnType<Fn>
 
-    cache.set(key, value)
-
-    if (newEntry) {
-      defaultEntries.push(newEntry)
-    }
+    cache.set(resolver ? key : cache.defaultKey(this, args, true), value)
 
     if (maxSize !== undefined && cache.size > maxSize) {
       const oldestKey = cache.keys().next().value

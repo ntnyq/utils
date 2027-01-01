@@ -58,7 +58,67 @@ describe(once, () => {
   })
 })
 
+function countIdentityChecks(run: () => void): number {
+  const identityChecks = vi.spyOn(Object, 'is')
+
+  try {
+    run()
+
+    return identityChecks.mock.calls.length
+  } finally {
+    identityChecks.mockRestore()
+  }
+}
+
 describe(memoize, () => {
+  it('should look up hits and misses without scanning cached calls', () => {
+    const memoized = memoize((value: number) => value)
+    const size = 8000
+
+    for (let index = 0; index < size; index++) {
+      memoized(index)
+    }
+
+    const comparisonCount = countIdentityChecks(() => {
+      memoized(size - 1)
+      memoized(size)
+    })
+
+    expect(comparisonCount).toBeLessThan(10)
+    expect(memoized.cache.size).toBe(size + 1)
+  })
+
+  it('should distinguish signed zeros and match NaN in receivers and arguments', () => {
+    const memoized = memoize(function pair(this: number, value: number) {
+      return {
+        receiver: this,
+        value,
+      }
+    })
+    const zero = memoized.call(0, 0)
+
+    expect(memoized.call(-0, 0)).not.toBe(zero)
+    expect(memoized.call(0, -0)).not.toBe(zero)
+    expect(memoized.call(0, 0)).toBe(zero)
+    expect(memoized.call(NaN, NaN)).toBe(memoized.call(NaN, NaN))
+    expect(memoized.cache.size).toBe(4)
+  })
+
+  it('should delete only the requested tuple when calls share a prefix', () => {
+    const memoized = memoize((...args: unknown[]) => args)
+    const prefix = memoized(1)
+    const key = memoized.cache.keys().next().value
+    const longer = memoized(1, undefined)
+    const empty = memoized()
+
+    expect(longer).not.toBe(prefix)
+    expect(memoized.cache.delete(key)).toBeTruthy()
+    expect(memoized(1, undefined)).toBe(longer)
+    expect(memoized()).toBe(empty)
+    expect(memoized(1)).not.toBe(prefix)
+    expect(memoized.cache.has(key)).toBeFalsy()
+  })
+
   it.each(['clear', 'delete'] as const)(
     'should release argument identities after direct cache.%s calls',
     method => {
@@ -74,17 +134,11 @@ describe(memoize, () => {
         }
       }
 
-      const identityChecks = vi.spyOn(Object, 'is')
-      let comparisonCount: number
-
-      try {
-        memoized({ final: true })
-        comparisonCount = identityChecks.mock.calls.length
-      } finally {
-        identityChecks.mockRestore()
-      }
+      const input = { index: 100 }
+      const comparisonCount = countIdentityChecks(() => memoized(input))
 
       expect(comparisonCount).toBeLessThan(10)
+      expect(memoized(input)).toBe(input)
       expect(memoized.cache.size).toBe(1)
     },
   )
@@ -106,16 +160,8 @@ describe(memoize, () => {
     expect(memoized.cache.size).toBe(0)
 
     // Failed inputs must not accumulate in subsequent identity lookups.
-    const identityChecks = vi.spyOn(Object, 'is')
     const input = { fail: false }
-    let comparisonCount: number
-
-    try {
-      memoized(input)
-      comparisonCount = identityChecks.mock.calls.length
-    } finally {
-      identityChecks.mockRestore()
-    }
+    const comparisonCount = countIdentityChecks(() => memoized(input))
 
     expect(comparisonCount).toBeLessThan(10)
     expect(memoized(input)).toBe(input)
@@ -140,6 +186,16 @@ describe(memoize, () => {
     expect(memoized({ id: 1 })).toBe(10)
     expect(memoized({ id: 1 })).toBe(10)
     expect(spy).toHaveBeenCalledOnce()
+  })
+
+  it('should use Map equality for custom resolver keys including undefined', () => {
+    const memoized = memoize((value?: number) => [value], {
+      resolver: value => value,
+    })
+
+    expect(memoized()).toBe(memoized(undefined))
+    expect(memoized(-0)).toBe(memoized(0))
+    expect(memoized.cache.size).toBe(2)
   })
 
   it('should evict oldest entry when maxSize is reached', () => {
@@ -167,6 +223,8 @@ describe(memoize, () => {
 
     memoized.clear()
     expect(memoized.cache.size).toBe(0)
+    expect(memoized(1)).toBe(2)
+    expect(memoized.cache.size).toBe(1)
   })
 
   it('should not collide for different argument tuples or object identities', () => {

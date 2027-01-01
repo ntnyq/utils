@@ -104,7 +104,12 @@ Retries synchronous or asynchronous work up to `maxAttempts` times. The
 operation receives a 1-based attempt number and the configured `AbortSignal`.
 
 Use a numeric `backoff` for a constant delay or a callback for strategies such
-as exponential backoff. `shouldRetry` may return a boolean or a promise and can
+as exponential backoff. Both the fixed delay and the callback result must be
+finite numbers from 0 to 2,147,483,647 ms inclusive. An invalid fixed delay
+causes `retry` to reject with a `RangeError` before the first attempt. An
+invalid callback result causes the same rejection before the next attempt.
+
+`shouldRetry` may return a boolean or a promise and can
 stop retries for non-transient errors. Aborting rejects promptly during an
 active attempt, the retry predicate, or a pending delay.
 

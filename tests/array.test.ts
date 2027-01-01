@@ -29,7 +29,7 @@ describe(findLastIndex, () => {
   it('should return the last matching index without mutating readonly input', () => {
     const source = Object.freeze([{ id: 1 }, { id: 2 }, { id: 1 }])
 
-    expect(findLastIndex(source, item => item.id === 1)).toBe(2)
+    expect(findLastIndex(source, item => item?.id === 1)).toBe(2)
     expect(source).toStrictEqual([{ id: 1 }, { id: 2 }, { id: 1 }])
   })
 
@@ -44,10 +44,10 @@ describe(findLastIndex, () => {
   it('should visit items backward and stop on the first truthy result', () => {
     const source = [1, 2, 3, 4]
     const visited: number[] = []
-    const predicate = vi.fn((value: number, index: number) => {
+    const predicate = vi.fn((value: number | undefined, index: number) => {
       visited.push(index)
 
-      return value % 2 === 1 ? 'matched' : ''
+      return value !== undefined && value % 2 === 1 ? 'matched' : ''
     })
 
     expect(findLastIndex(source, predicate)).toBe(2)
@@ -313,8 +313,8 @@ describe(intersect, () => {
     expect(intersect([], [])).toStrictEqual([])
   })
 
-  it('should handle duplicate elements', () => {
-    expect(intersect([1, 1, 2, 2], [1, 2, 3])).toStrictEqual([1, 1, 2, 2])
+  it('should preserve the order and duplicates of the first array', () => {
+    expect(intersect([2, 1, 3, 2], [1, 1, 2])).toStrictEqual([2, 1, 2])
   })
 })
 

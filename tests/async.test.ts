@@ -466,6 +466,40 @@ describe(retry, () => {
     expect(operation).toHaveBeenCalledOnce()
   })
 
+  it('should wait for the maximum supported backoff', async () => {
+    vi.useFakeTimers()
+    const operation = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('first'))
+      .mockResolvedValue('done')
+    const result = retry(operation, { backoff: 2_147_483_647 })
+
+    await vi.advanceTimersByTimeAsync(2_147_483_646)
+    expect(operation).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(1)
+    await expect(result).resolves.toBe('done')
+  })
+
+  it('should reject an excessive fixed backoff before the first attempt', async () => {
+    const operation = vi.fn(() => true)
+
+    await expect(retry(operation, { backoff: 2_147_483_648 })).rejects.toThrow(
+      RangeError,
+    )
+    expect(operation).not.toHaveBeenCalled()
+  })
+
+  it('should stop retrying when the backoff callback exceeds the timer limit', async () => {
+    const operation = vi.fn(() => {
+      throw new Error('failed')
+    })
+
+    await expect(
+      retry(operation, { backoff: () => 2_147_483_648 }),
+    ).rejects.toThrow(RangeError)
+    expect(operation).toHaveBeenCalledOnce()
+  })
+
   it('should reject invalid attempt and backoff values', async () => {
     await expect(retry(() => true, { maxAttempts: 0 })).rejects.toThrow(
       RangeError,

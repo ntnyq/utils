@@ -1,6 +1,9 @@
 import type { Awaitable } from '../types'
 import { raceWithSignal } from './raceWithSignal'
 
+// Node.js resets larger setTimeout delays to 1 ms.
+const MAX_TIMER_DELAY = 2_147_483_647
+
 /**
  * Attempt details shared by the operation, retry predicate, and backoff
  * callback.
@@ -24,7 +27,7 @@ export interface RetryContext {
 
 /**
  * Computes the delay in milliseconds after a failed attempt. The result must
- * be finite and non-negative.
+ * be between 0 and 2,147,483,647 inclusive.
  */
 export type RetryBackoff = (error: unknown, context: RetryContext) => number
 
@@ -47,7 +50,8 @@ export type RetryPredicate = (
 export interface RetryOptions {
   /**
    * Delay in milliseconds between attempts. A callback can vary the delay
-   * based on the error and attempt number.
+   * based on the error and attempt number. Both forms accept delays from
+   * 0 to 2,147,483,647 ms inclusive.
    *
    * @default 0
    */
@@ -75,11 +79,13 @@ export interface RetryOptions {
 }
 
 /**
- * Rejects negative or non-finite backoff delays in milliseconds.
+ * Rejects backoff delays outside the supported timer range.
  */
 function assertValidDelay(delay: number): void {
-  if (!Number.isFinite(delay) || delay < 0) {
-    throw new RangeError('Retry backoff must be a non-negative finite number')
+  if (!Number.isFinite(delay) || delay < 0 || delay > MAX_TIMER_DELAY) {
+    throw new RangeError(
+      `Retry backoff must be between 0 and ${MAX_TIMER_DELAY} ms inclusive`,
+    )
   }
 }
 

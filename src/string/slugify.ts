@@ -29,22 +29,20 @@ const rSpecial = /[\s~`!@#$%^&*()\-_+=[\]{}|\\;:"'“”‘’<>,.?/]+/gu
  * ```
  */
 export function slugify(str: string): string {
-  return (
-    str
-      .normalize('NFKD')
-      // Remove accents
-      .replaceAll(rCombining, '')
-      // Remove control characters
-      .replaceAll(rControl, '')
-      // Replace special characters
-      .replaceAll(rSpecial, '-')
-      // Collapse consecutive separators
-      .replaceAll(/-{2,}/gu, '-')
-      // Remove prefixing and trailing separators
-      .replaceAll(/^-+|-+$/gu, '')
-      // ensure it doesn't start with a number (#121)
-      .replace(/^\d/u, digit => `_${digit}`)
-      // lowercase
-      .toLowerCase()
-  )
+  return str
+    .normalize('NFKD')
+    // Remove accents
+    .replaceAll(rCombining, '')
+    // Remove control characters
+    .replaceAll(rControl, '')
+    // Replace special characters
+    .replaceAll(rSpecial, '-')
+    // Collapse consecutive separators
+    .replaceAll(/-{2,}/gu, '-')
+    // Remove prefixing and trailing separators
+    .replaceAll(/^-+|-+$/gu, '')
+    // ensure it doesn't start with a number (#121)
+    .replace(/^\d/u, digit => `_${digit}`)
+    // lowercase
+    .toLowerCase()
 }

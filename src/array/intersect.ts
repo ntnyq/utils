@@ -14,5 +14,7 @@
  * ```
  */
 export function intersect<T>(a: readonly T[], b: readonly T[]): T[] {
-  return a.filter(item => b.includes(item))
+  const matches = new Set(b)
+
+  return a.filter(item => matches.has(item))
 }

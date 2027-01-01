@@ -27,7 +27,11 @@ const NOT_EXIST = -1
  */
 export function findLastIndex<T>(
   array: readonly T[],
-  predicate: (value: T, index: number, array: readonly T[]) => unknown,
+  predicate: (
+    value: T | undefined,
+    index: number,
+    array: readonly T[],
+  ) => unknown,
   fromIndex: number = array.length - 1,
 ): number {
   const length = array.length
@@ -43,8 +47,7 @@ export function findLastIndex<T>(
       : Math.min(startIndex, length - 1)
 
   for (let index = lastIndex; index >= 0; index--) {
-    // oxlint-disable-next-line typescript/no-non-null-assertion -- Visit every in-bounds index, including sparse slots.
-    const matches = Boolean(predicate(array[index]!, index, array))
+    const matches = Boolean(predicate(array[index], index, array))
 
     if (matches) {
       return index

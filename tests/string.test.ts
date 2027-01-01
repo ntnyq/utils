@@ -403,6 +403,23 @@ describe(unindent, () => {
 })
 
 describe(truncate, () => {
+  it('should shrink each cut that splits a surrogate pair', () => {
+    expect(truncate('A😀BCD', { maxLength: 5 })).toBe('A...')
+    expect(truncate('ABC😀D', { maxLength: 5, position: 'start' })).toBe('...D')
+    expect(truncate('A😀BC😀D', { maxLength: 7, position: 'middle' })).toBe(
+      'A...D',
+    )
+    expect(truncate('ABCD', { maxLength: 2, suffix: '.😀' })).toBe('.')
+    expect(truncate('ABCD', { maxLength: 1, suffix: '😀' })).toBe('')
+  })
+
+  it('should keep complete surrogate pairs at the cut', () => {
+    expect(truncate('A😀BCDE', { maxLength: 6 })).toBe('A😀...')
+    expect(truncate('ABCD😀', { maxLength: 5, position: 'start' })).toBe(
+      '...😀',
+    )
+  })
+
   it('should retain complete boundary words when preserving words', () => {
     expect(
       truncate('Hello world again', {

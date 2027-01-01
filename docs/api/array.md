@@ -137,8 +137,9 @@ console.log(truthyArray) // Output: [1, 2, 3, 4, 5]
 
 Finds the last matching index by searching backward without mutating the array.
 Returns `-1` for empty arrays or when nothing matches. The predicate receives
-the value, index, and original readonly array; any truthy result matches.
-Sparse slots are visited as `undefined`.
+the value, index, and original readonly array. Any truthy result matches.
+The value has type `T | undefined` because the predicate receives `undefined`
+for sparse slots.
 
 The optional `fromIndex` is inclusive and defaults to the last index. Negative
 indexes count from the end. Indexes beyond either end are clamped to the first
@@ -151,7 +152,7 @@ const values = [1, 2, 3, 2] as const
 
 findLastIndex(values, value => value === 2) // => 3
 findLastIndex(values, value => value === 2, -2) // => 1
-findLastIndex(values, value => value > 3) // => -1
+findLastIndex(values, value => value !== undefined && value > 3) // => -1
 ```
 
 Only callback predicates are supported. Unlike `es-toolkit/compat`, this helper

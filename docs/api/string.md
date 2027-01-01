@@ -325,7 +325,9 @@ console.log(result) // => 'hello-world'
 
 ## truncate
 
-Truncates text to a maximum length and appends/prepends a suffix.
+Truncates text at the start, middle, or end. `maxLength` counts UTF-16 code
+units, including the suffix. If a cut would split a surrogate pair in the
+input or suffix, the retained fragment is shortened by one code unit.
 With `preserveWords`, complete words at the cut boundary are retained and
 partial boundary words are removed when a whitespace boundary is available.
 
@@ -345,6 +347,8 @@ import { truncate } from '@ntnyq/utils'
 
 const result = truncate('The quick brown fox', { maxLength: 10 })
 console.log(result) // => 'The qui...'
+
+truncate('A😀BCD', { maxLength: 5 }) // => 'A...'
 ```
 
 ---

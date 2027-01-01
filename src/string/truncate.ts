@@ -29,6 +29,21 @@ export interface TruncateOptions {
   preserveWords?: boolean
 }
 
+function takeFragment(
+  input: string,
+  length: number,
+  side: 'head' | 'tail',
+): string {
+  const size = Math.trunc(length)
+  const cut = side === 'head' ? size : input.length - size
+  // A supplementary code point starting just before the cut spans both sides.
+  const splitsPair = (input.codePointAt(cut - 1) ?? 0) > 0xffff
+
+  return side === 'head'
+    ? input.slice(0, splitsPair ? cut - 1 : cut)
+    : input.slice(splitsPair ? cut + 1 : cut)
+}
+
 /**
  * Drops a partial word at the cut unless doing so would remove the entire
  * fragment.
@@ -82,13 +97,13 @@ export function truncate(input: string, options: TruncateOptions): string {
   }
 
   if (suffix.length >= maxLength) {
-    return suffix.slice(0, maxLength)
+    return takeFragment(suffix, maxLength, 'head')
   }
 
   const available = maxLength - suffix.length
 
   if (position === 'start') {
-    let tail = input.slice(-available)
+    let tail = takeFragment(input, available, 'tail')
 
     if (preserveWords) {
       const previousCharacter = input.charAt(input.length - tail.length - 1)
@@ -106,10 +121,13 @@ export function truncate(input: string, options: TruncateOptions): string {
     const leftLength = Math.ceil(available / 2)
     const rightLength = Math.floor(available / 2)
 
-    return `${input.slice(0, leftLength)}${suffix}${input.slice(input.length - rightLength)}`
+    const head = takeFragment(input, leftLength, 'head')
+    const tail = takeFragment(input, rightLength, 'tail')
+
+    return `${head}${suffix}${tail}`
   }
 
-  let head = input.slice(0, available)
+  let head = takeFragment(input, available, 'head')
 
   if (preserveWords) {
     const nextCharacter = input.charAt(head.length)

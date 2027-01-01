@@ -696,6 +696,28 @@ describe(keyBy, () => {
 })
 
 describe(orderBy, () => {
+  it('should sort sparse slots as undefined according to nulls', () => {
+    const values = [3, undefined, 1]
+
+    delete values[1]
+
+    expect(orderBy(values, value => value)).toStrictEqual([1, 3, undefined])
+    expect(orderBy(values, value => value, { nulls: 'first' })).toStrictEqual([
+      undefined,
+      1,
+      3,
+    ])
+    expect(
+      orderBy(values, value => value, { directions: 'desc', nulls: 'last' }),
+    ).toStrictEqual([3, 1, undefined])
+    expect(orderBy(values, value => value ?? 2)).toStrictEqual([
+      1,
+      undefined,
+      3,
+    ])
+    expect(1 in values).toBeFalsy()
+  })
+
   it('should stably sort by multiple selectors without mutating the source', () => {
     const rows = [
       { id: 1, score: 1, team: 'b' },

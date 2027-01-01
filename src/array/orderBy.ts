@@ -294,8 +294,9 @@ function compareSelectedValues(
 /**
  * Stably sorts an array by one or more property keys or selectors.
  *
- * The source array is never mutated. Nullish values, NaN, and invalid dates
- * use the configured null position independently of sort direction.
+ * The source array is never mutated. Sparse slots are read as undefined.
+ * Nullish values, NaN, and invalid dates use the configured null position
+ * independently of sort direction.
  *
  * @param array - Source array.
  * @param selector - Callback that extracts a sort value from each item.
@@ -369,13 +370,13 @@ export function orderBy<T>(
 
   const { collator, directions = 'asc', nulls = 'last' } = options
 
-  const entries = array.map((item, index) => ({
+  const entries = Array.from(array, (item, index) => ({
     index,
     item,
     values: normalizedSelectors.map(selector => selectValue(item, selector)),
   }))
 
-  return [...entries]
+  return entries
     .sort((leftEntry, rightEntry) => {
       for (
         let selectorIndex = 0;

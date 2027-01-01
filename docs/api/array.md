@@ -348,6 +348,8 @@ console.log(result) // => [1, 2, 3, 4]
 ## orderBy
 
 Returns a stable, non-mutating sort by one or more property keys or selectors.
+Sparse slots are passed to selectors as `undefined` and become explicit
+`undefined` entries in the result.
 Directions default to ascending. `null`, `undefined`, `NaN`, and invalid dates
 default to the end regardless of direction; set `nulls: 'first'` to reverse
 their position.

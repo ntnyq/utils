@@ -22,6 +22,12 @@ export function partition<T, Selected extends T>(
   ) => value is Selected,
 ): [Selected[], Exclude<T, Selected>[]]
 
+/**
+ * Splits items by a boolean test without narrowing their types.
+ * @param array - Source items.
+ * @param predicate - Receives each item, its index, and the source array.
+ * @returns A pair of arrays, matches first, each in source order.
+ */
 export function partition<T>(
   array: readonly T[],
   predicate: (value: T, index: number, array: readonly T[]) => boolean,

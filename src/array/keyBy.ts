@@ -10,6 +10,7 @@ import type { PropertyKeyOf } from '../types'
  * @param array - Source array.
  * @param key - Property key or selector used to resolve each result key.
  * @returns An object containing the last item for every resolved key.
+ * @throws {TypeError} If a resolved key is not a string, number, or symbol.
  *
  * @example
  *
@@ -30,11 +31,21 @@ export function keyBy<T, Key extends PropertyKey>(
   key: (item: T, index: number, array: readonly T[]) => Key,
 ): Partial<Record<Key, T>>
 
+/**
+ * Accepts any property key for an empty array.
+ * @returns An empty object.
+ */
 export function keyBy<Key extends PropertyKey>(
   array: readonly never[],
   key: Key,
 ): Partial<Record<Key, never>>
 
+/**
+ * Indexes items by a property, retaining the last item for each key.
+ * @param array - Source items.
+ * @param key - Property whose values serve as object keys.
+ * @returns A new object with numeric keys converted to strings.
+ */
 export function keyBy<T, Key extends PropertyKeyOf<T>>(
   array: readonly T[],
   key: Key,

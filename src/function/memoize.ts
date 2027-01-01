@@ -7,14 +7,15 @@ import type { AnyFn } from '../types'
  */
 export interface MemoizeOptions<Args extends unknown[], Key> {
   /**
-   * Resolves a cache key from arguments. By default the cache compares both
-   * the receiver and arguments using `Object.is`.
+   * Resolves a cache key from arguments alone.
+   * @default Compare the receiver and each argument using `Object.is`.
    */
   resolver?: (...args: Args) => Key
 
   /**
    * Maximum cache size. When exceeded, the oldest entry is evicted. Supply a
-   * positive integer or omit the limit for an unbounded cache.
+   * positive integer.
+   * @default No size limit.
    */
   maxSize?: number
 }
@@ -48,7 +49,9 @@ export type MemoizedFunction<Fn extends AnyFn> = ((
   clear: () => void
 }
 
-// Map treats both zeros as one key. Use a private symbol to distinguish -0.
+/**
+ * Distinguishes -0 from +0 because Map treats both as the same key.
+ */
 const NEGATIVE_ZERO = Symbol('negative zero')
 
 /**
@@ -56,9 +59,24 @@ const NEGATIVE_ZERO = Symbol('negative zero')
  * A node can hold a result key and also be a prefix of longer calls.
  */
 interface CacheNode {
+  /**
+   * Next nodes indexed by the receiver at the root and by arguments below it.
+   */
   children?: Map<unknown, CacheNode>
+
+  /**
+   * Opaque result key for a call ending at this node.
+   */
   key?: object
+
+  /**
+   * Previous node on the path, used to prune unused prefixes on deletion.
+   */
   parent?: CacheNode
+
+  /**
+   * Key under which the parent stores this node, including the -0 sentinel.
+   */
   part?: unknown
 }
 
@@ -66,11 +84,22 @@ interface CacheNode {
  * Keeps argument identities in sync with mutations of the exposed cache.
  */
 class MemoizeCache<Value> extends Map<unknown, Value> {
+  /**
+   * Starting point shared by all calls using default keys.
+   */
   readonly #root: CacheNode = {}
+
+  /**
+   * Locates the path to prune when a caller deletes a default key.
+   */
   readonly #nodes = new Map<unknown, CacheNode>()
 
   /**
-   * Create missing paths only after the original function returns successfully.
+   * Looks up a call by receiver and argument identity.
+   * @param receiver - The call's `this` value, compared before the arguments.
+   * @param args - Arguments in call order.
+   * @param create - Allocate missing nodes after a successful call.
+   * @returns The cache key, or `undefined` on a lookup miss.
    */
   defaultKey(
     receiver: unknown,

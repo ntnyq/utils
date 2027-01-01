@@ -29,6 +29,14 @@ export interface TruncateOptions {
   preserveWords?: boolean
 }
 
+/**
+ * Takes a prefix or suffix without splitting a UTF-16 surrogate pair.
+ * @param input - Text to slice.
+ * @param length - Maximum number of UTF-16 code units to retain.
+ * @param side - End of the string to keep.
+ * @returns The requested fragment, shortened by one code unit if the cut
+ * falls inside a surrogate pair.
+ */
 function takeFragment(
   input: string,
   length: number,

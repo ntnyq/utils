@@ -1,7 +1,10 @@
 import type { Awaitable } from '../types'
 import { raceWithSignal } from './raceWithSignal'
 
-// Node.js resets larger setTimeout delays to 1 ms.
+/**
+ * Largest supported timer delay in milliseconds. Node.js resets larger delays
+ * to 1 ms.
+ */
 const MAX_TIMER_DELAY = 2_147_483_647
 
 /**
@@ -174,6 +177,8 @@ async function waitForBackoff(
  * @param options - Attempt, backoff, filtering, and cancellation options.
  * @returns The first successful result. Rejects with the last operation error
  * when attempts run out or the retry predicate returns false.
+ * Invalid attempt counts or delays reject with a `RangeError`. Cancellation
+ * rejects with the signal's reason.
  *
  * @example
  *

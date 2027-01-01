@@ -302,6 +302,7 @@ function compareSelectedValues(
  * @param selector - Callback that extracts a sort value from each item.
  * @param options - Direction, null placement, and string comparison options.
  * @returns A sorted copy of the source array.
+ * @throws {TypeError} For invalid values, directions, or null placement.
  *
  * @example
  *
@@ -333,6 +334,7 @@ export function orderBy<T>(
  * @param array - Source array.
  * @param selector - Property to compare on each item.
  * @param options - Direction, null placement, and string comparison options.
+ * @returns A new array with equal values in source order.
  */
 export function orderBy<T>(
   array: readonly T[],
@@ -346,6 +348,7 @@ export function orderBy<T>(
  * @param selectors - Keys or callbacks in priority order. An empty list
  * preserves the input order.
  * @param options - Directions, null placement, and string comparison options.
+ * @returns A new array with ties resolved in source order.
  */
 export function orderBy<T>(
   array: readonly T[],

@@ -44,11 +44,21 @@ export function groupBy<T, Key extends PropertyKey>(
   key: (item: T) => Key,
 ): Partial<Record<Key, T[]>>
 
+/**
+ * Accepts any property key for an empty array.
+ * @returns An empty object.
+ */
 export function groupBy<Key extends PropertyKey>(
   array: readonly never[],
   key: Key,
 ): Partial<Record<Key, never[]>>
 
+/**
+ * Groups items by a property, preserving source order within each group.
+ * @param array - Source items.
+ * @param key - Property whose values serve as object keys.
+ * @returns A new object with numeric keys converted to strings.
+ */
 export function groupBy<T, Key extends PropertyKeyOf<T>>(
   array: readonly T[],
   key: Key,

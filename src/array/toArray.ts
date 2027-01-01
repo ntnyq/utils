@@ -31,6 +31,12 @@ export type ToArrayResult<Value> = Value extends null | undefined
  */
 export function toArray<Value>(array: Value): ToArrayResult<Value>
 
+/**
+ * Normalizes an optional value, treating an omitted argument like `undefined`.
+ * @param array - Optional value to normalize.
+ * @returns An empty array for nullish input, the original array, or a
+ * single-element array.
+ */
 export function toArray<Value = undefined>(
   array?: Nullable<Value>,
 ): ToArrayResult<Value> | []

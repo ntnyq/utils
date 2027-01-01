@@ -29,6 +29,7 @@ function assertValidDelay(delay: number): void {
  * @param callback - Function to throttle.
  * @param options - Scheduling options.
  * @returns A wrapper with a cancel method for the pending call.
+ * @throws {RangeError} If the delay is negative or non-finite.
  *
  * @example
  *
@@ -144,6 +145,7 @@ export function throttle<
  * @param callback - The function to debounce.
  * @param _options - Accepted for compatibility. Debouncing always uses the trailing edge.
  * @returns A debounced function with a cancel method.
+ * @throws {RangeError} If the delay is negative or non-finite.
  *
  * @example
  *

@@ -360,6 +360,10 @@ function cloneDeepValue<T>(value: T, context: CloneDeepContext): T {
 
 /**
  * Clones a value with optional descriptor normalization.
+ * @param value - Source value to clone.
+ * @param hash - Source-to-clone map that preserves shared references and cycles.
+ * @param options - Controls whether copied descriptors are configurable.
+ * @returns The cloned value, retaining unsupported objects by reference.
  *
  * @example
  *

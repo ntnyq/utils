@@ -137,6 +137,8 @@ export function rgbToHex(color: RGBColor, isUpperCase = true): string {
  * @param percentage - Percentage from 0 through 100. Out-of-range values are clamped.
  * @param isUpperCase - Whether to use uppercase hexadecimal digits.
  * @returns The lightened color in `#RRGGBB` format.
+ * @throws {Error} If the hexadecimal color is invalid.
+ * @throws {RangeError} If the percentage is not finite.
  *
  * @example
  *
@@ -164,6 +166,8 @@ export function lightenHexColor(
  * @param percentage - Percentage from 0 through 100. Out-of-range values are clamped.
  * @param isUpperCase - Whether to use uppercase hexadecimal digits.
  * @returns The darkened color in `#RRGGBB` format.
+ * @throws {Error} If the hexadecimal color is invalid.
+ * @throws {RangeError} If the percentage is not finite.
  *
  * @example
  *
@@ -189,6 +193,7 @@ export function darkenHexColor(
  * @param hex - A `#RGB` or `#RRGGBB` hexadecimal color.
  * @param isUpperCase - Whether to use uppercase hexadecimal digits.
  * @returns The inverted color in `#RRGGBB` format.
+ * @throws {Error} If the hexadecimal color is invalid.
  *
  * @example
  *

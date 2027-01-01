@@ -29,7 +29,8 @@ export interface FlattenTreeOptions<
   includeSelf?: boolean
 
   /**
-   * Produces one output value per included node. Omit to retain original nodes.
+   * Produces one output value per included node.
+   * @default Return the original node.
    */
   map?: (ctx: FlattenTreeContext<T>) => unknown
 }
@@ -37,11 +38,11 @@ export interface FlattenTreeOptions<
 /**
  * Flattens a tree in depth-first preorder.
  *
- * If `options.map` is not provided, original nodes are returned.
+ * Calls `map` once per node unless `includeSelf` is false.
  *
  * @param roots - Root nodes of the tree.
  * @param options - Flatten options.
- * @returns Flattened nodes.
+ * @returns Mapped values in preorder, or an empty array if `includeSelf` is false.
  *
  * @example
  *
@@ -64,7 +65,17 @@ export function flattenTree<T extends Record<PropertyKey, any>, R>(
  * Flattens tree nodes without mapping them.
  * @param roots - Root nodes of the tree.
  * @param options - Flatten options without a map callback.
- * @returns Flattened nodes.
+ * @returns Original nodes in preorder, or an empty array if `includeSelf`
+ * is false.
+ *
+ * @example
+ *
+ * ```typescript
+ * import { flattenTree } from '@ntnyq/utils'
+ *
+ * const tree = [{ id: 1, children: [{ id: 2 }] }]
+ * console.log(flattenTree(tree).map(node => node.id)) // => [1, 2]
+ * ```
  */
 export function flattenTree<T extends Record<PropertyKey, any>>(
   roots: readonly T[],

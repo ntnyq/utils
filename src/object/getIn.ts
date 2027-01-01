@@ -94,6 +94,7 @@ export function getIn<T, const P extends readonly PathSegment[]>(
  * @param target - Source object.
  * @param path - Property keys in traversal order.
  * @param options - Supplies the fallback value.
+ * @returns The resolved value or the fallback for missing or undefined values.
  */
 export function getIn<T, const P extends readonly PathSegment[], DefaultValue>(
   target: T,
@@ -107,6 +108,7 @@ export function getIn<T, const P extends readonly PathSegment[], DefaultValue>(
  * @param target - Source object.
  * @param path - Delimited property names.
  * @param options - String separator and fallback for unresolved values.
+ * @returns The resolved value, or the configured fallback if unresolved.
  */
 export function getIn<T, DefaultValue = undefined>(
   target: T,

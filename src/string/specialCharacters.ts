@@ -1,5 +1,5 @@
 /**
- * Special chars
+ * Punctuation and whitespace characters for constructing strings.
  */
 export const SPECIAL_CHAR = {
   /**

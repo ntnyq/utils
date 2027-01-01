@@ -6,7 +6,8 @@ import { raceWithSignal } from './raceWithSignal'
  */
 export interface MapAsyncOptions {
   /**
-   * Maximum number of mapper calls running at once.
+   * Maximum number of simultaneous mapper calls. Use a positive integer or
+   * `Infinity` for unrestricted concurrency.
    *
    * @default Infinity
    */
@@ -55,6 +56,7 @@ function validateConcurrency(concurrency: number): void {
  * @param mapper - Async or sync mapper.
  * @param options - Concurrency and cancellation options.
  * @returns Mapped results in source order.
+ * Invalid concurrency rejects with a `RangeError`.
  *
  * @example
  *

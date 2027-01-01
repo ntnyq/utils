@@ -61,7 +61,7 @@ export interface BuildTreeOptions<
   /**
    * Explicit parent identifier used by root nodes.
    *
-   * When omitted, null and undefined parent identifiers are roots.
+   * @default Nodes with a null or undefined parent identifier are roots.
    */
   rootParentId?: TreeIdentifier | null
 

@@ -81,6 +81,26 @@ export function safeParse(
   options?: { reviver?: undefined },
 ): SafeParseResult
 
+/**
+ * Parses JSON with a reviver that can replace the root with any value.
+ * @param input - JSON text to parse.
+ * @param options - Optional transformation applied from the leaves to the root.
+ * @returns The transformed result or the original error thrown during parsing
+ * or transformation.
+ *
+ * @example
+ *
+ * ```typescript
+ * import { safeParse } from '@ntnyq/utils'
+ *
+ * const result = safeParse('{"count":2}', {
+ *   reviver: (key, value) => key === 'count' ? String(value) : value,
+ * })
+ * if (result.success) {
+ *   console.log(result.value) // => { count: '2' }
+ * }
+ * ```
+ */
 export function safeParse(
   input: string,
   options: SafeParseOptions,

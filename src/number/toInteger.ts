@@ -83,6 +83,22 @@ export function toInteger(
   },
 ): number
 
+/**
+ * Converts a value with an error policy that may preserve the input.
+ * @param value - Input to convert.
+ * @param options - Conversion, error handling, and range options.
+ * @returns The original input on conversion failure with `returnOriginal`,
+ * or the numeric result selected by the conversion and range policies.
+ *
+ * @example
+ *
+ * ```typescript
+ * import { toInteger } from '@ntnyq/utils'
+ *
+ * const result = toInteger('abc', { onError: 'returnOriginal' })
+ * console.log(result) // => 'abc'
+ * ```
+ */
 export function toInteger<T>(
   value: T,
   options: ToIntegerOptions | undefined,

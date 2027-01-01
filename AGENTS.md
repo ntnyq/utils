@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+## Rules
+
+When adding or modifying source code or dotenv files, follow the [comment guidelines](.agents/rules/comments.md) and use the global `$add-comments` skill.
+
 ## Project Structure & Module Organization
 
 Library source lives in `src/`, grouped by utility category such as `array/`,
@@ -30,8 +34,8 @@ quotes, trailing commas, and no semicolons. Keep utilities small, side-effect
 free, and tree-shakable. Use camelCase for functions and files
 (`filterFalsy.ts`), PascalCase for exported types, and descriptive option types
 such as `ObjectOmitOptions`. Export a new public utility from both its category
-barrel and `src/index.ts`. Add JSDoc examples for public APIs when behavior is
-not obvious.
+barrel and `src/index.ts`. Include a JSDoc example for each public function
+and method using the package import path `@ntnyq/utils`.
 
 ## Testing Guidelines
 

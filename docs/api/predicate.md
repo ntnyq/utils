@@ -232,7 +232,9 @@ are compared by intrinsic value and attached own properties; opaque built-ins
 such as `Promise`, `WeakMap`, and `WeakSet` are equal only by identity.
 Shared references and cycles must correspond across both graphs. Map and Set
 insertion order does not affect equality, including when other properties
-reference their entries.
+reference their entries. When a later comparison rules out a match, the
+algorithm rolls back the pairings made since that choice and tries the next
+candidate. Successful matches require no copies of the reference maps.
 
 ### Parameters
 

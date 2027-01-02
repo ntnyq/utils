@@ -26,47 +26,75 @@ interface CollectionComparison {
    */
   kind: 'collection'
   /**
-   * Unmatched entries, with the next entry to compare first.
+   * Entries in their original traversal order.
    */
   left: readonly (readonly unknown[])[]
   /**
-   * Remaining candidate entries from the second collection.
+   * Candidates with already matched entries moved to the front.
    */
-  right: readonly (readonly unknown[])[]
+  right: (readonly unknown[])[]
   /**
-   * Index in `right` to try against the first unmatched left entry.
+   * Number of matched entries at the start of both arrays.
+   */
+  index: number
+  /**
+   * Index in `right` to try against the current left entry.
    */
   candidateIndex: number
 }
 
 /**
+ * Linked stack so alternatives can retain pending comparisons even after
+ * those comparisons have been consumed.
+ */
+type PendingComparison = (ValueComparison | CollectionComparison) & {
+  /**
+   * Work to resume after this comparison.
+   */
+  next: PendingComparison | undefined
+}
+
+/**
+ * A candidate choice to undo if a later comparison fails.
+ */
+interface Alternative {
+  /**
+   * Collection position, chosen candidate, and remaining work.
+   */
+  task: CollectionComparison & PendingComparison
+  /**
+   * Number of object pairs established before trying this candidate.
+   */
+  pairCount: number
+}
+
+/**
  * Pending comparisons and object pairings for one possible match.
  */
-interface ComparisonState {
+class ComparisonState {
   /**
    * Right object already paired with each visited left object.
    */
-  leftToRight: Map<object, object>
+  readonly leftToRight = new Map<object, object>()
   /**
    * Reverse pairings that prevent distinct left objects from sharing one
    * match.
    */
-  rightToLeft: Map<object, object>
+  readonly rightToLeft = new Map<object, object>()
   /**
    * Stack of value and collection comparisons still to perform.
    */
-  pending: (ValueComparison | CollectionComparison)[]
-}
+  pending: PendingComparison | undefined
+  /**
+   * New left objects in insertion order for undoing both directions of a match.
+   */
+  readonly paired: object[] = []
 
-/**
- * Copies the pending work and pairings so an alternative collection match can
- * be tried independently.
- */
-function forkState(state: ComparisonState): ComparisonState {
-  return {
-    leftToRight: new Map(state.leftToRight),
-    rightToLeft: new Map(state.rightToLeft),
-    pending: [...state.pending],
+  /**
+   * Adds work without changing the stack retained by earlier alternatives.
+   */
+  enqueue(task: ValueComparison | CollectionComparison): void {
+    this.pending = { ...task, next: this.pending }
   }
 }
 
@@ -151,7 +179,7 @@ function queueOwnProperties(
         return false
       }
 
-      state.pending.push({
+      state.enqueue({
         kind: 'value',
         left: leftDescriptor.value,
         right: rightDescriptor.value,
@@ -201,7 +229,7 @@ function queueMapEntries(
         return false
       }
 
-      state.pending.push({
+      state.enqueue({
         kind: 'value',
         left: value,
         right: remaining.get(key),
@@ -211,10 +239,11 @@ function queueMapEntries(
   }
 
   if (entries.length > 0) {
-    state.pending.push({
+    state.enqueue({
       kind: 'collection',
       left: entries,
       right: [...remaining.entries()],
+      index: 0,
       candidateIndex: 0,
     })
   }
@@ -247,10 +276,11 @@ function queueSetEntries(
   }
 
   if (entries.length > 0) {
-    state.pending.push({
+    state.enqueue({
       kind: 'collection',
       left: entries,
       right: Array.from(remaining, value => [value]),
+      index: 0,
       candidateIndex: 0,
     })
   }
@@ -259,47 +289,92 @@ function queueSetEntries(
 }
 
 /**
+ * Moves a candidate into the matched prefix, or reverses that move on rollback.
+ */
+function swapCandidate(task: CollectionComparison): void {
+  const { right, index, candidateIndex } = task
+
+  if (index !== candidateIndex) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- Both indices are in the unmatched suffix.
+    const candidate = right[candidateIndex]!
+
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- The matched prefix has not reached the end.
+    right[candidateIndex] = right[index]!
+    right[index] = candidate
+  }
+}
+
+/**
  * Retains alternative pairings until every pending comparison succeeds,
  * including properties outside the collection that constrain its aliases.
  */
 function queueCollectionCandidate(
-  task: CollectionComparison,
+  task: CollectionComparison & PendingComparison,
   state: ComparisonState,
-  alternatives: ComparisonState[],
+  alternatives: Alternative[],
 ): void {
-  const { candidateIndex, left, right } = task
+  const { index, left, right } = task
 
-  if (candidateIndex + 1 < right.length) {
-    const alternative = forkState(state)
-
-    alternative.pending.push({ ...task, candidateIndex: candidateIndex + 1 })
-    alternatives.push(alternative)
-  }
-
-  if (left.length > 1) {
-    const remainingCandidates = [...right]
-
-    remainingCandidates.splice(candidateIndex, 1)
-    state.pending.push({
+  if (index + 1 < left.length) {
+    alternatives.push({ task, pairCount: state.paired.length })
+    swapCandidate(task)
+    state.enqueue({
       kind: 'collection',
-      left: left.slice(1),
-      right: remainingCandidates,
-      candidateIndex: 0,
+      left,
+      right,
+      index: index + 1,
+      candidateIndex: index + 1,
     })
   }
 
   // oxlint-disable-next-line typescript/no-non-null-assertion -- Only nonempty collections are queued.
-  const leftEntry = left[0]!
-  // oxlint-disable-next-line typescript/no-non-null-assertion -- An alternative is queued only for an existing candidate.
-  const rightEntry = right[candidateIndex]!
+  const leftEntry = left[index]!
+  // oxlint-disable-next-line typescript/no-non-null-assertion -- The chosen candidate now occupies the same index.
+  const rightEntry = right[index]!
 
-  for (let index = leftEntry.length - 1; index >= 0; index--) {
-    state.pending.push({
+  for (let offset = leftEntry.length - 1; offset >= 0; offset--) {
+    state.enqueue({
       kind: 'value',
-      left: leftEntry[index],
-      right: rightEntry[index],
+      left: leftEntry[offset],
+      right: rightEntry[offset],
     })
   }
+}
+
+/**
+ * Undoes candidate swaps in reverse order and restores the pairings and
+ * pending comparisons for the next untried candidate.
+ */
+function retryCandidate(
+  state: ComparisonState,
+  alternatives: Alternative[],
+): PendingComparison | undefined {
+  while (alternatives.length > 0) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- The stack is nonempty.
+    const { task, pairCount } = alternatives.pop()!
+
+    swapCandidate(task)
+
+    if (task.candidateIndex + 1 === task.right.length) {
+      continue
+    }
+
+    while (state.paired.length > pairCount) {
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Each logged object has a live pairing.
+      const left = state.paired.pop()!
+
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- Both maps are updated together.
+      state.rightToLeft.delete(state.leftToRight.get(left)!)
+      state.leftToRight.delete(left)
+    }
+
+    return {
+      ...task,
+      candidateIndex: task.candidateIndex + 1,
+    }
+  }
+
+  return undefined
 }
 
 /**
@@ -329,6 +404,7 @@ function compare(
 
   state.leftToRight.set(left, right)
   state.rightToLeft.set(right, left)
+  state.paired.push(left)
 
   if (left instanceof Date && right instanceof Date) {
     return (
@@ -409,26 +485,26 @@ function compare(
  * ```
  */
 export function isDeepEqual(value1: unknown, value2: unknown): boolean {
-  let state: ComparisonState | undefined = {
-    leftToRight: new Map(),
-    rightToLeft: new Map(),
-    pending: [{ kind: 'value', left: value1, right: value2 }],
-  }
-  const alternatives: ComparisonState[] = []
+  const state = new ComparisonState()
+  const alternatives: Alternative[] = []
 
-  while (state) {
-    const task = state.pending.pop()
+  state.enqueue({ kind: 'value', left: value1, right: value2 })
 
-    if (!task) {
-      return true
-    }
+  while (state.pending) {
+    const task = state.pending
+
+    state.pending = task.next
 
     if (task.kind === 'collection') {
       queueCollectionCandidate(task, state, alternatives)
     } else if (!compare(task.left, task.right, state)) {
-      state = alternatives.pop()
+      state.pending = retryCandidate(state, alternatives)
+
+      if (!state.pending) {
+        return false
+      }
     }
   }
 
-  return false
+  return true
 }

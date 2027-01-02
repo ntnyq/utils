@@ -914,6 +914,26 @@ describe(isDeepEqual, () => {
     ).toBeFalsy()
   })
 
+  it('should match large Sets of distinct objects in insertion order', () => {
+    const values = Array.from({ length: 1000 }, (_, id) => ({
+      id,
+    }))
+    const copies = values.map(value => ({
+      ...value,
+    }))
+
+    expect(isDeepEqual(new Set(values), new Set(copies))).toBeTruthy()
+  })
+
+  it('should restore nested matches when a later reference rejects a candidate', () => {
+    const [a, b, c, x, y, z] = [{}, {}, {}, {}, {}, {}] as const
+    const left = { items: new Set([a, b, c]), refs: [c, a, b] }
+    const right = { items: new Set([x, y, z]), refs: [x, z, y] }
+
+    expect(isDeepEqual(left, right)).toBeTruthy()
+    expect(isDeepEqual(left, { ...right, refs: [x, z, x] })).toBeFalsy()
+  })
+
   it('should compare large primitive collections without recursive matching', () => {
     const values = Array.from({ length: 10_000 }, (_value, index) => index)
     const reversedValues = [...values].reverse()

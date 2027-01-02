@@ -87,9 +87,17 @@ function createOptionsKey(
 }
 
 /**
- * Combines the loading options and original URL for cache lookup.
+ * Resolves relative cache keys against the document base at request time.
  */
 function createStringCacheKey(source: string, optionsKey: string): string {
+  if (source && typeof document !== 'undefined') {
+    try {
+      return `${optionsKey}:${new URL(source, document.baseURI).href}`
+    } catch {
+      // Leave invalid sources to the image loader for consistent load errors.
+    }
+  }
+
   return `${optionsKey}:${source}`
 }
 
@@ -297,14 +305,17 @@ export async function loadImageDimensions(
   const optionsKey = createOptionsKey(timeout, decoding, crossOrigin)
 
   if (isString(source)) {
-    const key = createStringCacheKey(source, optionsKey)
-    const cached = cache ? stringCache.get(key) : undefined
+    const key = cache ? createStringCacheKey(source, optionsKey) : undefined
 
-    if (cached) {
-      stringCache.delete(key)
-      stringCache.set(key, cached)
+    if (key !== undefined) {
+      const cached = stringCache.get(key)
 
-      return cached
+      if (cached) {
+        stringCache.delete(key)
+        stringCache.set(key, cached)
+
+        return cached
+      }
     }
 
     const loadSource = cache ? source : addCacheBuster(source)
@@ -314,7 +325,7 @@ export async function loadImageDimensions(
       crossOrigin,
     })
 
-    if (cache) {
+    if (key !== undefined) {
       cacheStringPromise(key, promise)
     }
 

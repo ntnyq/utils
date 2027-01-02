@@ -424,6 +424,33 @@ describe(loadImageDimensions, () => {
     await expect(second).resolves.toStrictEqual({ width: 300, height: 200 })
   })
 
+  it('should cache relative sources by the current document base URI', async () => {
+    const doc = { baseURI: 'https://example.com/a/' }
+
+    vi.stubGlobal('document', doc)
+    const first = loadImageDimensions('cover.png')
+
+    MockImage.instances[0]!.naturalWidth = 100
+    MockImage.instances[0]!.onload?.()
+    await expect(first).resolves.toMatchObject({ width: 100 })
+
+    doc.baseURI = 'https://example.com/b/'
+    const second = loadImageDimensions('cover.png')
+    const absolute = loadImageDimensions('https://example.com/b/cover.png')
+
+    expect(MockImage.instances).toHaveLength(2)
+    MockImage.instances[1]!.naturalWidth = 200
+    MockImage.instances[1]!.onload?.()
+    await expect(second).resolves.toMatchObject({ width: 200 })
+    await expect(absolute).resolves.toMatchObject({ width: 200 })
+
+    doc.baseURI = 'https://example.com/a/'
+    await expect(loadImageDimensions('./cover.png')).resolves.toMatchObject({
+      width: 100,
+    })
+    expect(MockImage.instances).toHaveLength(2)
+  })
+
   it('should skip cache when cache option is false', async () => {
     const first = loadImageDimensions('https://example.com/no-cache.png', {
       cache: false,

@@ -51,15 +51,21 @@ function cloneDescriptor(
 /**
  * Copies own descriptors, including symbols and non-enumerable properties,
  * except keys handled by the caller.
+ * @param options - Skip a built-in property by name or a prefix of typed array indices.
  */
 function copyOwnProperties(
   source: object,
   target: object,
   context: CloneDeepContext,
-  skippedKeys: ReadonlySet<PropertyKey> = new Set(),
+  options: { skippedKey?: string; startIndex?: number } = {},
 ): void {
-  for (const key of Reflect.ownKeys(source)) {
-    if (!skippedKeys.has(key)) {
+  const { skippedKey, startIndex = 0 } = options
+  const keys = Reflect.ownKeys(source)
+
+  for (let index = startIndex; index < keys.length; index++) {
+    const key = keys[index]
+
+    if (key !== undefined && key !== skippedKey) {
       const descriptor = Object.getOwnPropertyDescriptor(source, key)
 
       if (descriptor) {
@@ -90,7 +96,7 @@ function cloneArray(value: unknown[], context: CloneDeepContext): unknown[] {
 
   preservePrototype(value, result)
   context.hash.set(value, result)
-  copyOwnProperties(value, result, context, new Set(['length']))
+  copyOwnProperties(value, result, context, { skippedKey: 'length' })
 
   const lengthDescriptor = Object.getOwnPropertyDescriptor(value, 'length')
 
@@ -173,7 +179,7 @@ function cloneRegExp(value: RegExp, context: CloneDeepContext): RegExp {
     Object.defineProperty(result, 'lastIndex', lastIndexDescriptor)
   }
 
-  copyOwnProperties(value, result, context, new Set(['lastIndex']))
+  copyOwnProperties(value, result, context, { skippedKey: 'lastIndex' })
 
   return result
 }
@@ -267,7 +273,15 @@ function cloneView<T extends ArrayBufferView>(
 
   preservePrototype(value, result)
   context.hash.set(value, result)
-  copyOwnProperties(value, result, context)
+
+  // Typed arrays list their element indices first. The cloned buffer already
+  // contains those elements, while DataView has only custom own properties.
+  const elementCount =
+    !(value instanceof DataView) && 'length' in result
+      ? (result.length as number)
+      : 0
+
+  copyOwnProperties(value, result, context, { startIndex: elementCount })
 
   // Register the view first because a property on the buffer may point back to it.
   if (cachedBuffer === undefined) {

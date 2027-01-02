@@ -881,6 +881,42 @@ describe(cloneDeep, () => {
     })
   })
 
+  it('should reuse cloned bytes and preserve custom properties on shared views', () => {
+    const symbol = Symbol('metadata')
+    const metadata = { id: 1 }
+    const buffer = new ArrayBuffer(8)
+    const words = Object.assign(new Uint16Array(buffer, 2, 2), {
+      '01': metadata,
+      [symbol]: metadata,
+    })
+    const view = new DataView(buffer)
+
+    words.set([123, 456])
+    Object.defineProperty(words, 'label', { value: metadata })
+    Object.defineProperty(view, '0', { value: metadata })
+
+    const define = vi.spyOn(Object, 'defineProperty')
+    const cloned = cloneDeep({ words, view })
+    const keys = define.mock.calls
+      .filter(([target]) => target === cloned.words)
+      .map(([, key]) => key)
+
+    define.mockRestore()
+    expect(keys).toStrictEqual(['01', 'label', symbol])
+    expect([...cloned.words]).toStrictEqual([123, 456])
+    expect(cloned.words.buffer).not.toBe(buffer)
+    expect(cloned.words.buffer).toBe(cloned.view.buffer)
+    expect(cloned.words[symbol]).not.toBe(metadata)
+    expect(cloned.words['01']).toBe(cloned.words[symbol])
+    expect(
+      Object.getOwnPropertyDescriptor(cloned.words, 'label'),
+    ).toMatchObject({
+      enumerable: false,
+      value: metadata,
+    })
+    expect(Reflect.get(cloned.view, '0')).toBe(cloned.words[symbol])
+  })
+
   it('should clone SharedArrayBuffer values and backed views', () => {
     const buffer = new SharedArrayBuffer(3)
     const view = new Uint8Array(buffer)

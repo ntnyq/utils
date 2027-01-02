@@ -86,6 +86,11 @@ Deeply clones a value while preserving supported collections, ArrayBuffer and
 SharedArrayBuffer data, property descriptors, prototypes, symbol keys, and
 circular references. Own metadata attached to supported built-ins is cloned
 with its descriptors.
+
+Typed arrays and `DataView` instances that share a buffer also share a single
+cloned buffer. The buffer copy supplies the typed array elements, so only
+custom properties, including symbol keys, need to be copied separately.
+
 Opaque built-ins without supported cloning behavior, such as `URL`, boxed
 primitives, promises, and weak collections, are retained by identity.
 

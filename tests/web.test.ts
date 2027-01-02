@@ -424,6 +424,33 @@ describe(loadImageDimensions, () => {
     await expect(second).resolves.toStrictEqual({ width: 300, height: 200 })
   })
 
+  it.each(['url', 'blob'])(
+    'should share pending %s loads beyond the result limit',
+    async kind => {
+      const blob = new Blob(['image'])
+      const count = kind === 'url' ? 101 : 11
+      const load = (index: number) =>
+        kind === 'url'
+          ? loadImageDimensions(`https://example.com/batch/${index}`)
+          : loadImageDimensions(blob, { timeout: 10000 + index })
+      const batch = () =>
+        Array.from({ length: count }, (_, index) => load(index))
+      const requests = [...batch(), ...batch()]
+
+      expect(MockImage.instances).toHaveLength(count)
+      MockImage.instances.forEach(image => image.onload?.())
+      await Promise.all(requests)
+
+      await load(count - 1)
+      expect(MockImage.instances).toHaveLength(count)
+      const evicted = load(0)
+
+      expect(MockImage.instances).toHaveLength(count + 1)
+      MockImage.instances[count]!.onload?.()
+      await evicted
+    },
+  )
+
   it('should cache relative sources by the current document base URI', async () => {
     const doc = { baseURI: 'https://example.com/a/' }
 

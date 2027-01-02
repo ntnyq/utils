@@ -60,15 +60,77 @@ const MAX_BLOB_OPTION_CACHE_SIZE = 10
 const MAX_STRING_CACHE_SIZE = 100
 
 /**
- * Pending and successful URL loads ordered by most recent use, oldest first.
+ * Shares active loads independently of the limit on successful results.
  */
-const stringCache = new Map<string, Promise<ImageSize>>()
+class ImageCache {
+  /**
+   * Requests awaiting success, failure, or timeout.
+   */
+  readonly pending = new Map<string, Promise<ImageSize>>()
+  /**
+   * Successful results in eviction order, oldest first.
+   */
+  readonly resolved = new Map<string, ImageSize>()
+
+  /**
+   * Refresh URL hits in LRU order and keep per-Blob options in completion order.
+   */
+  async load(
+    key: string,
+    limit: number,
+    refresh: boolean,
+    start: () => Promise<ImageSize>,
+  ): Promise<ImageSize> {
+    const cached = this.resolved.get(key)
+
+    if (cached) {
+      if (refresh) {
+        this.resolved.delete(key)
+        this.resolved.set(key, cached)
+      }
+
+      return cached
+    }
+
+    const active = this.pending.get(key)
+
+    if (active) {
+      return active
+    }
+
+    const request = start()
+
+    this.pending.set(key, request)
+
+    try {
+      const size = await request
+
+      this.resolved.set(key, size)
+
+      if (this.resolved.size > limit) {
+        const oldest = this.resolved.keys().next().value
+
+        if (oldest !== undefined) {
+          this.resolved.delete(oldest)
+        }
+      }
+
+      return size
+    } finally {
+      this.pending.delete(key)
+    }
+  }
+}
 
 /**
- * Loads grouped by Blob identity without keeping the Blob alive solely for
- * caching.
+ * URL loads shared by resolved address and loading options.
  */
-const blobCache = new WeakMap<Blob, Map<string, Promise<ImageSize>>>()
+const stringCache = /* @__PURE__ */ new ImageCache()
+
+/**
+ * Cache entries expire with the source Blob.
+ */
+const blobCache = new WeakMap<Blob, ImageCache>()
 
 /**
  * Distinguishes uncached requests started in the same millisecond.
@@ -127,57 +189,6 @@ function addCacheBuster(source: string): string {
  */
 function redactSource(source: string): string {
   return source.split(/[?#]/u, 1)[0] ?? source
-}
-
-/**
- * Caches a URL load, evicts the least recently used entry at capacity, and
- * removes failed loads without deleting newer retries.
- */
-function cacheStringPromise(key: string, promise: Promise<ImageSize>): void {
-  stringCache.set(key, promise)
-
-  if (stringCache.size > MAX_STRING_CACHE_SIZE) {
-    const oldestKey = stringCache.keys().next().value
-
-    if (oldestKey !== undefined) {
-      stringCache.delete(oldestKey)
-    }
-  }
-
-  promise.catch(() => {
-    if (stringCache.get(key) === promise) {
-      stringCache.delete(key)
-    }
-  })
-}
-
-/**
- * Caches a load by Blob identity and options, evicting the earliest inserted
- * option set when the limit is exceeded.
- */
-function cacheBlobPromise(
-  source: Blob,
-  key: string,
-  promise: Promise<ImageSize>,
-): void {
-  const entries = blobCache.get(source) ?? new Map<string, Promise<ImageSize>>()
-
-  entries.set(key, promise)
-  blobCache.set(source, entries)
-
-  if (entries.size > MAX_BLOB_OPTION_CACHE_SIZE) {
-    const oldestKey = entries.keys().next().value
-
-    if (oldestKey !== undefined) {
-      entries.delete(oldestKey)
-    }
-  }
-
-  promise.catch(() => {
-    if (entries.get(key) === promise) {
-      entries.delete(key)
-    }
-  })
 }
 
 /**
@@ -302,52 +313,41 @@ export async function loadImageDimensions(
     throw new RangeError('Image timeout must be a positive finite number')
   }
 
+  const settings = { timeout, decoding, crossOrigin }
   const optionsKey = createOptionsKey(timeout, decoding, crossOrigin)
 
   if (isString(source)) {
-    const key = cache ? createStringCacheKey(source, optionsKey) : undefined
+    const start = () =>
+      loadImage(
+        cache ? source : addCacheBuster(source),
+        redactSource(source),
+        false,
+        settings,
+      )
 
-    if (key !== undefined) {
-      const cached = stringCache.get(key)
-
-      if (cached) {
-        stringCache.delete(key)
-        stringCache.set(key, cached)
-
-        return cached
-      }
-    }
-
-    const loadSource = cache ? source : addCacheBuster(source)
-    const promise = loadImage(loadSource, redactSource(source), false, {
-      timeout,
-      decoding,
-      crossOrigin,
-    })
-
-    if (key !== undefined) {
-      cacheStringPromise(key, promise)
-    }
-
-    return promise
+    return cache
+      ? stringCache.load(
+          createStringCacheKey(source, optionsKey),
+          MAX_STRING_CACHE_SIZE,
+          true,
+          start,
+        )
+      : start()
   }
 
-  const cached = cache ? blobCache.get(source)?.get(optionsKey) : undefined
+  const start = () =>
+    loadImage(URL.createObjectURL(source), 'blob', true, settings)
 
-  if (cached) {
-    return cached
+  if (!cache) {
+    return start()
   }
 
-  const objectURL = URL.createObjectURL(source)
-  const promise = loadImage(objectURL, 'blob', true, {
-    timeout,
-    decoding,
-    crossOrigin,
-  })
+  let entries = blobCache.get(source)
 
-  if (cache) {
-    cacheBlobPromise(source, optionsKey, promise)
+  if (!entries) {
+    entries = new ImageCache()
+    blobCache.set(source, entries)
   }
 
-  return promise
+  return entries.load(optionsKey, MAX_BLOB_OPTION_CACHE_SIZE, false, start)
 }

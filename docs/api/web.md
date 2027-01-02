@@ -25,6 +25,8 @@ and utility modules.
 - `loadImageDimensions` loads a URL, Blob, or File and resolves its natural
   dimensions. It supports timeout, decoding, cross-origin, and cache options.
   Relative URLs resolve against the current `document.baseURI` for cache lookup.
+  Matching requests share pending loads until settlement. The cache retains
+  up to 100 successful URL and option combinations and 10 results per Blob.
   With `cache: false`, HTTP(S) and relative URLs receive a cache-busting query
   parameter. Other schemes, including `data:` and `blob:`, remain unchanged.
 

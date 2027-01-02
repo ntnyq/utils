@@ -561,6 +561,48 @@ describe(cleanObject, () => {
 })
 
 describe(cleanObjectInPlace, () => {
+  it.each([true, false])(
+    'should reuse shared emptiness checks with recursive=%s',
+    recursive => {
+      let scans = 0
+      const shared = new Proxy(
+        { keep: 1 },
+        {
+          ownKeys(target) {
+            scans++
+
+            return Reflect.ownKeys(target)
+          },
+        },
+      )
+      const empty = { drop: null }
+      const input = { a: shared, b: shared, c: shared, d: empty, e: empty }
+
+      cleanObjectInPlace(input, { cleanEmptyObject: true, recursive })
+      expect(scans).toBeLessThanOrEqual(recursive ? 2 : 1)
+      expect(input.a).toBe(shared)
+      expect(input.b).toBe(shared)
+      expect('d' in input).toBe(!recursive)
+      expect('e' in input).toBe(!recursive)
+    },
+  )
+
+  it('should keep cycles and hidden keys while pruning shared empty clones', () => {
+    const cycle: Record<string, unknown> = { drop: null }
+    const hidden = Object.defineProperty({}, 'id', { value: 1 })
+    const shared = { drop: null }
+
+    cycle['self'] = cycle
+    const result = cleanObject(
+      { cycle, hidden, a: shared, b: shared },
+      { cleanEmptyObject: true },
+    )
+
+    expect(Object.keys(result)).toStrictEqual(['cycle', 'hidden'])
+    expect(result.cycle?.['self']).toBe(result.cycle)
+    expect(shared).toStrictEqual({ drop: null })
+  })
+
   it('should mutate and return the source object', () => {
     const obj = { a: 1, b: null, c: 3 }
     const result = cleanObjectInPlace(obj)

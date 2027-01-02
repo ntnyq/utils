@@ -1,7 +1,13 @@
 import { randomInteger } from '../number'
 
 /**
- * Reusable segmenter initialized on the first call to {@link randomString}.
+ * Default alphabet with one UTF-16 code unit per grapheme.
+ */
+const DEFAULT_ALPHABET =
+  '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
+
+/**
+ * Shared segmenter initialized only for alphabets that require segmentation.
  */
 let segmenter: Intl.Segmenter | undefined
 
@@ -35,17 +41,25 @@ function splitGraphemes(value: string): string[] {
  */
 export function randomString(
   length = 16,
-  chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+  chars: string = DEFAULT_ALPHABET,
 ): string {
   if (!Number.isSafeInteger(length) || length < 0) {
     throw new RangeError('Random string length must be a non-negative integer')
   }
 
-  if (length > 0 && chars.length === 0) {
+  if (length === 0) {
+    return ''
+  }
+
+  if (chars.length === 0) {
     throw new RangeError('Random string characters must not be empty')
   }
 
-  const characters = splitGraphemes(chars)
+  // Printable ASCII can be indexed directly. CRLF must stay one grapheme.
+  const characters =
+    chars === DEFAULT_ALPHABET || /^[\u0020-\u007E]+$/u.test(chars)
+      ? chars
+      : splitGraphemes(chars)
   const result: string[] = []
 
   for (let i = length; i > 0; --i) {

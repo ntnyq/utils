@@ -47,7 +47,7 @@ interface CollectionComparison {
  * Linked stack so alternatives can retain pending comparisons even after
  * those comparisons have been consumed.
  */
-type PendingComparison = (ValueComparison | CollectionComparison) & {
+type PendingComparison = CollectionComparison & {
   /**
    * Work to resume after this comparison.
    */
@@ -61,7 +61,7 @@ interface Alternative {
   /**
    * Collection position, chosen candidate, and remaining work.
    */
-  task: CollectionComparison & PendingComparison
+  task: PendingComparison
   /**
    * Number of object pairs established before trying this candidate.
    */
@@ -82,7 +82,11 @@ class ComparisonState {
    */
   readonly rightToLeft = new Map<object, object>()
   /**
-   * Stack of value and collection comparisons still to perform.
+   * Deterministic comparisons are exhausted before each candidate choice.
+   */
+  readonly values: ValueComparison[] = []
+  /**
+   * Unordered matches retained across candidate retries.
    */
   pending: PendingComparison | undefined
   /**
@@ -94,7 +98,11 @@ class ComparisonState {
    * Adds work without changing the stack retained by earlier alternatives.
    */
   enqueue(task: ValueComparison | CollectionComparison): void {
-    this.pending = { ...task, next: this.pending }
+    if (task.kind === 'value') {
+      this.values.push(task)
+    } else {
+      this.pending = { ...task, next: this.pending }
+    }
   }
 }
 
@@ -154,6 +162,7 @@ function queueOwnProperties(
   left: object,
   right: object,
   state: ComparisonState,
+  startIndex = 0,
 ): boolean {
   const leftKeys = Reflect.ownKeys(left)
 
@@ -161,7 +170,9 @@ function queueOwnProperties(
     return false
   }
 
-  for (const key of leftKeys.reverse()) {
+  for (let index = leftKeys.length - 1; index >= startIndex; index--) {
+    // oxlint-disable-next-line typescript/no-non-null-assertion -- The index is within the dense own-key list.
+    const key = leftKeys[index]!
     const leftDescriptor = Object.getOwnPropertyDescriptor(left, key)
     const rightDescriptor = Object.getOwnPropertyDescriptor(right, key)
 
@@ -309,7 +320,7 @@ function swapCandidate(task: CollectionComparison): void {
  * including properties outside the collection that constrain its aliases.
  */
 function queueCollectionCandidate(
-  task: CollectionComparison & PendingComparison,
+  task: PendingComparison,
   state: ComparisonState,
   alternatives: Alternative[],
 ): void {
@@ -375,6 +386,29 @@ function retryCandidate(
   }
 
   return undefined
+}
+
+/**
+ * Reads the actual span and element count even when custom properties hide
+ * view accessors. DataView has no element keys, including across realms.
+ */
+function viewSpan(view: ArrayBufferView) {
+  const tag: unknown = Reflect.get(
+    Uint8Array.prototype,
+    Symbol.toStringTag,
+    view,
+  )
+  const prototype =
+    tag === undefined ? DataView.prototype : Uint8Array.prototype
+
+  return {
+    buffer: Reflect.get(prototype, 'buffer', view),
+    byteLength: Reflect.get(prototype, 'byteLength', view),
+    byteOffset: Reflect.get(prototype, 'byteOffset', view),
+    length:
+      tag === undefined ? 0 : Reflect.get(Uint8Array.prototype, 'length', view),
+    tag,
+  }
 }
 
 /**
@@ -451,10 +485,15 @@ function compare(
   }
 
   if (ArrayBuffer.isView(left) && ArrayBuffer.isView(right)) {
+    const leftSpan = viewSpan(left)
+    const rightSpan = viewSpan(right)
+
     return (
       left.constructor === right.constructor &&
-      equalBytes(left, right) &&
-      queueOwnProperties(left, right, state)
+      leftSpan.tag === rightSpan.tag &&
+      equalBytes(leftSpan, rightSpan) &&
+      // Typed array element keys precede any custom own properties.
+      queueOwnProperties(left, right, state, leftSpan.length)
     )
   }
 
@@ -490,19 +529,24 @@ export function isDeepEqual(value1: unknown, value2: unknown): boolean {
 
   state.enqueue({ kind: 'value', left: value1, right: value2 })
 
-  while (state.pending) {
-    const task = state.pending
+  while (state.values.length || state.pending) {
+    const value = state.values.pop()
 
-    state.pending = task.next
+    if (value) {
+      if (!compare(value.left, value.right, state)) {
+        // All remaining values belong to the failed candidate.
+        state.values.length = 0
+        state.pending = retryCandidate(state, alternatives)
 
-    if (task.kind === 'collection') {
-      queueCollectionCandidate(task, state, alternatives)
-    } else if (!compare(task.left, task.right, state)) {
-      state.pending = retryCandidate(state, alternatives)
-
-      if (!state.pending) {
-        return false
+        if (!state.pending) {
+          return false
+        }
       }
+    } else if (state.pending) {
+      const task = state.pending
+
+      state.pending = task.next
+      queueCollectionCandidate(task, state, alternatives)
     }
   }
 

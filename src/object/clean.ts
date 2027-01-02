@@ -91,7 +91,7 @@ export interface CleanObjectOptions {
 }
 
 /**
- * Checks whether a value matches any enabled removal rule.
+ * Checks removal rules that do not depend on nested record cleanup.
  */
 function shouldCleanValue(
   value: unknown,
@@ -103,57 +103,69 @@ function shouldCleanValue(
     (options.cleanZero && isZero(value)) ||
     (options.cleanNaN && isNaN(value)) ||
     (options.cleanEmptyString && isEmptyString(value)) ||
-    (options.cleanEmptyArray && isEmptyArray(value)) ||
-    (options.cleanEmptyObject &&
-      isPlainObject(value) &&
-      Reflect.ownKeys(value).length === 0)
+    (options.cleanEmptyArray && isEmptyArray(value))
   )
 }
 
 /**
- * Removes matching data properties without invoking accessors. Skips visited
- * records and references retained from the source.
+ * Removes matching data properties without invoking accessors. Records map
+ * to whether each reference should be removed after cleanup.
  */
 function cleanRecordInPlace(
   object: Record<string, unknown>,
   options: Required<CleanObjectOptions>,
-  seen: WeakSet<object>,
+  removals: WeakMap<object, boolean>,
   source?: Record<string, unknown>,
 ): void {
-  if (object === source || seen.has(object)) {
-    return
-  }
-
-  seen.add(object)
+  // Keep back references while the record is still being cleaned.
+  removals.set(object, false)
 
   for (const key of Object.keys(object)) {
     const descriptor = Object.getOwnPropertyDescriptor(object, key)
 
-    if (descriptor && 'value' in descriptor) {
-      const value: unknown = descriptor.value
+    if (!descriptor || !('value' in descriptor)) {
+      continue
+    }
 
-      if (shouldCleanValue(value, options)) {
-        delete object[key]
-      } else if (options.recursive && isRecord(value)) {
-        const sourceValue: unknown = source
+    const value: unknown = descriptor.value
+
+    if (shouldCleanValue(value, options)) {
+      delete object[key]
+      continue
+    }
+
+    if ((!options.recursive && !options.cleanEmptyObject) || !isRecord(value)) {
+      continue
+    }
+
+    let remove = removals.get(value)
+
+    if (remove === undefined) {
+      if (options.recursive) {
+        const original: unknown = source
           ? Object.getOwnPropertyDescriptor(source, key)?.value
           : undefined
 
-        cleanRecordInPlace(
-          value,
-          options,
-          seen,
-          isRecord(sourceValue) ? sourceValue : undefined,
-        )
-
-        if (
-          options.cleanEmptyObject &&
-          isPlainObject(value) &&
-          Reflect.ownKeys(value).length === 0
-        ) {
-          delete object[key]
+        // Some opaque values are retained by identity during cloning.
+        if (value !== original) {
+          cleanRecordInPlace(
+            value,
+            options,
+            removals,
+            isRecord(original) ? original : undefined,
+          )
         }
       }
+
+      remove =
+        options.cleanEmptyObject &&
+        isPlainObject(value) &&
+        Reflect.ownKeys(value).length === 0
+      removals.set(value, remove)
+    }
+
+    if (remove) {
+      delete object[key]
     }
   }
 }
@@ -243,7 +255,9 @@ function cleanObjectWithOptions<T extends object>(
     return {}
   }
 
-  cleanRecordInPlace(obj, resolvedOptions, new WeakSet(), source)
+  if (obj !== source) {
+    cleanRecordInPlace(obj, resolvedOptions, new WeakMap(), source)
+  }
 
   return obj
 }

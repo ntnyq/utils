@@ -1,6 +1,6 @@
 import { nanoid } from 'nanoid'
 import { v4 as uuid } from 'uuid'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   getObjectTag,
   isAllEmpty,
@@ -912,6 +912,87 @@ describe(isDeepEqual, () => {
         },
       ),
     ).toBeFalsy()
+  })
+
+  it('should reject nested mismatches before trying unordered matches', () => {
+    let visits = 0
+    const create = (flag: boolean) => ({
+      items: new Set(
+        Array.from(
+          { length: 6 },
+          () =>
+            new Proxy(
+              {},
+              {
+                ownKeys() {
+                  visits++
+
+                  return []
+                },
+              },
+            ),
+        ),
+      ),
+      meta: { flag },
+    })
+
+    expect(isDeepEqual(create(true), create(false))).toBeFalsy()
+    expect(visits).toBe(0)
+  })
+
+  it('should skip typed array indices but compare custom view properties', () => {
+    const symbol = Symbol('metadata')
+    const make = () =>
+      Object.assign(new Uint16Array(new ArrayBuffer(12), 2, 4), {
+        '01': 1,
+        [symbol]: 2,
+      })
+    const left = make()
+    const right = make()
+
+    for (const view of [left, right]) {
+      Object.defineProperty(view, 'length', { value: 99 })
+    }
+
+    const read = vi.spyOn(Object, 'getOwnPropertyDescriptor')
+    const equal = isDeepEqual(left, right)
+    const keys = read.mock.calls
+      .filter(([target]) => target === left)
+      .map(([, key]) => key)
+
+    read.mockRestore()
+    expect(equal).toBeTruthy()
+    expect(keys).toHaveLength(3)
+    expect(keys).toStrictEqual(expect.arrayContaining(['01', symbol, 'length']))
+    right[symbol]++
+    expect(isDeepEqual(left, right)).toBeFalsy()
+    right[symbol]--
+    right[0] = 1
+    expect(isDeepEqual(left, right)).toBeFalsy()
+
+    const first = Object.assign(new DataView(new ArrayBuffer(1)), {
+      0: 1,
+      length: 1,
+    })
+    const second = Object.assign(new DataView(new ArrayBuffer(1)), {
+      0: 2,
+      length: 1,
+    })
+
+    expect(isDeepEqual(first, second)).toBeFalsy()
+  })
+
+  it('should compare actual bytes when a property hides the view length', () => {
+    const left = new Uint8Array([1])
+    const right = new Uint8Array([2])
+
+    for (const view of [left, right]) {
+      Object.defineProperty(view, 'byteLength', { value: 0 })
+    }
+
+    expect(isDeepEqual(left, right)).toBeFalsy()
+    right[0] = 1
+    expect(isDeepEqual(left, right)).toBeTruthy()
   })
 
   it('should match large Sets of distinct objects in insertion order', () => {

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { safeParse, safeStringify } from '../src/json'
 
 describe(safeParse, () => {
@@ -70,6 +70,26 @@ describe(safeParse, () => {
 })
 
 describe(safeStringify, () => {
+  it('should unwind deep shared paths without scanning the ancestor array', () => {
+    const leaf: Record<string, unknown> = {}
+    let branch = leaf
+
+    for (let depth = 0; depth < 256; depth++) {
+      branch = { child: branch }
+    }
+
+    leaf['root'] = branch
+    const scans = vi.spyOn(Array.prototype, 'includes')
+    const output = safeStringify([branch, branch])
+    const scannedLeaf = scans.mock.calls.some(([value]) => value === leaf)
+
+    scans.mockRestore()
+    expect(scannedLeaf).toBeFalsy()
+    const expected = `${'{"child":'.repeat(256)}{"root":"[Circular]"}${'}'.repeat(256)}`
+
+    expect(output).toBe(`[${expected},${expected}]`)
+  })
+
   it('should serialize BigInt, Error, and circular references', () => {
     const cause = new Error('network unavailable')
     const error = new TypeError('request failed', { cause })

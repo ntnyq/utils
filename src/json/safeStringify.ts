@@ -117,6 +117,7 @@ export function safeStringify(
     space,
   } = options
   const ancestors: object[] = []
+  const active = new Set<object>()
   const serializedErrors = new WeakMap<Error, unknown>()
 
   function stringifyReplacer(
@@ -147,14 +148,16 @@ export function safeStringify(
 
     // Keep only the current path so siblings can share objects without forming a cycle.
     while (ancestors.length > 0 && ancestors.at(-1) !== this) {
-      ancestors.pop()
+      // oxlint-disable-next-line typescript/no-non-null-assertion -- The ancestor stack is nonempty.
+      active.delete(ancestors.pop()!)
     }
 
-    if (ancestors.includes(normalizedValue)) {
+    if (active.has(normalizedValue)) {
       return circularValue
     }
 
     ancestors.push(normalizedValue)
+    active.add(normalizedValue)
 
     return normalizedValue
   }

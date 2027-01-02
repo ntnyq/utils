@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
   createPadString,
   ensurePrefix,
@@ -248,6 +248,27 @@ describe(createPadString, () => {
 })
 
 describe(randomString, () => {
+  it('should avoid segmentation for default and printable ASCII alphabets and zero samples', () => {
+    const segment = vi.spyOn(Intl.Segmenter.prototype, 'segment')
+
+    try {
+      for (let index = 0; index < 10; index++) {
+        expect(randomString()).toHaveLength(16)
+      }
+
+      expect(randomString(4, ' ')).toBe('    ')
+      expect(randomString(0, '中'.repeat(1000))).toBe('')
+      expect(segment).not.toHaveBeenCalled()
+    } finally {
+      segment.mockRestore()
+    }
+  })
+
+  it('should sample CRLF and combining sequences as single graphemes', () => {
+    expect(randomString(2, '\r\n')).toBe('\r\n\r\n')
+    expect(randomString(2, 'e\u0301')).toBe('e\u0301e\u0301')
+  })
+
   it('should generate string of specified length', () => {
     expect(randomString(10)).toHaveLength(10)
     expect(randomString(20)).toHaveLength(20)
